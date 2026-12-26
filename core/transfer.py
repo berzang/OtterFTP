@@ -3,6 +3,7 @@ import os
 import posixpath
 import re
 import threading
+import time
 import uuid
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -12,6 +13,7 @@ from core.remote_client import Cancelled, RemoteError, local_name
 
 WAITING, RUNNING, DONE, STOPPED, FAILED = "Bekliyor", "Aktarılıyor", "Tamamlandı", "Durduruldu", "Hata"
 PART = ".otterpart"
+CLEAN_UP_TIME = 2
 NEW, CHANGED, CONFLICT = "Yeni", "Değişmiş", "Hedefteki daha yeni"
 OVERWRITE, COMPARE, RENAME, RENAME_OLD, SKIP = "overwrite", "compare", "rename", "rename_old", "skip"
 VERSION_CONTROL = (r"\.DS_Store|\.svn|CVS|\.git|\.bzr|\.bzrignore|\.bzrtags|\.hg|\.hgignore|\.hgtags|.*~\..*")
@@ -362,12 +364,25 @@ def change_mode(client, path, file, bits, mask=0o777, recursive=False, inside=Fa
             client.chmod(path, mode)
 
 
+def delete_part(client, part):
+    """Sunucudaki yarım dosyayı siler. Sunucu dosyayı hemen bırakmayabilir (Windows), o yüzden kısa süre dener."""
+    end = time.monotonic() + CLEAN_UP_TIME
+    while True:
+        try:
+            return client.delete_file(part)
+        except (RemoteError, OSError):
+            if time.monotonic() >= end:
+                return
+            time.sleep(0.1)
+
+
 def clean_up(client, t):
     """Yarım kalan geçici dosyaları siler."""
     for part, _ in t.partial.values():
-        with suppress(RemoteError, OSError):
-            if not t.upload:
+        if t.upload:
+            if client:
+                delete_part(client, part)
+        else:
+            with suppress(OSError):
                 os.remove(part)
-            elif client:
-                client.delete_file(part)
     t.partial.clear()

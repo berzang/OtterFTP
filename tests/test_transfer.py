@@ -124,6 +124,32 @@ def test_clean_up_removes_parts(client, root, tmp_path):
     assert not list(root.glob("*otterpart")) and not list(tmp_path.glob("*otterpart"))
 
 
+def test_clean_up_waits_for_a_busy_part(client, root, tmp_path, monkeypatch):
+    part, tries, delete = root / "yeni.bin.otterpart", [], client.delete_file
+    part.write_text("yarim")
+
+    def busy(path):
+        tries.append(path)
+        if len(tries) < 3:
+            raise RemoteError("Dosya sunucuda kilitli.")
+        delete(path)
+    monkeypatch.setattr(client, "delete_file", busy)
+    t = Transfer(True, str(tmp_path / "yeni.bin"), "/yeni.bin")
+    t.partial["yeni.bin"] = "/yeni.bin.otterpart", (5, None)
+    clean_up(client, t)
+    assert len(tries) == 3 and not part.exists() and not t.partial
+
+
+def test_clean_up_gives_up_in_the_end(monkeypatch):
+    class Locked:
+        def delete_file(self, path):
+            raise RemoteError("Dosya sunucuda kilitli.")
+    monkeypatch.setattr(transfer, "CLEAN_UP_TIME", 0.2)
+    t = Transfer(True, "yeni.bin", "/yeni.bin", partial={"yeni.bin": ("/yeni.bin.otterpart", (5, None))})
+    clean_up(Locked(), t)
+    assert not t.partial
+
+
 def test_folder_progress_never_goes_back(client, root, tmp_path):
     source = tmp_path / "k"
     source.mkdir()
