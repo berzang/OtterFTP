@@ -1,0 +1,93 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  LINUX_LIBS: libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1
+    libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libdbus-1-3
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_LIBS
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  build:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, name: OtterFTP-Linux.tar.gz, mode: --onefile, program: dist/OtterFTP}
+          - {os: windows-2022, name: OtterFTP-Windows.exe, mode: --onefile, program: dist/OtterFTP.exe}
+          - {os: macos-15, name: OtterFTP-Mac-AppleSilicon.zip, mode: --onedir,
+             program: dist/OtterFTP.app/Contents/MacOS/OtterFTP}
+          - {os: macos-15-intel, name: OtterFTP-Mac-Intel.zip, mode: --onedir,
+             program: dist/OtterFTP.app/Contents/MacOS/OtterFTP}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_LIBS
+      - run: python -m pip install PySide6 paramiko keyring certifi pyinstaller pillow
+      - run: >
+          python -m PyInstaller --noconfirm --windowed ${{ matrix.mode }} --name OtterFTP
+          --icon assets/otter.png --add-data assets:assets --osx-bundle-identifier io.github.otterftp main.py
+      - name: Paket açılıyor mu
+        run: python -c "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=90).returncode)"
+          "${{ matrix.program }}" --self-test
+      - name: Paketle
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tar -czf "${{ matrix.name }}" -C dist OtterFTP ;;
+            macOS) ditto -c -k --keepParent dist/OtterFTP.app "${{ matrix.name }}" ;;
+            Windows) cp dist/OtterFTP.exe "${{ matrix.name }}" ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "OtterFTP $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

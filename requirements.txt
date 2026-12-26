@@ -1,0 +1,7 @@
+paramiko
+PySide6
+keyring
+certifi
+pyftpdlib
+pyOpenSSL
+pytest
