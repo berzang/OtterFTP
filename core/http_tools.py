@@ -1,3 +1,4 @@
+"""WebDAV ve Dropbox'ın ortak kullandığı indirme kodu."""
 import http.client
 
 from core.remote_client import RemoteError

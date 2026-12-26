@@ -1,3 +1,4 @@
+"""Ortak mesaj, soru ve seçim pencereleri."""
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QInputDialog, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QRadioButton, QVBoxLayout)

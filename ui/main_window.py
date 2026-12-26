@@ -1,11 +1,13 @@
+"""Ana pencere: menüler, araç çubuğu, iki dosya listesi ve bunların işlevleri."""
 import os
+import platform
 import posixpath
 import re
 from contextlib import suppress
 from dataclasses import replace
 
-from PySide6.QtCore import QByteArray, QDir, QFile, QSize, Qt, QTimer
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QByteArray, QDir, QFile, QSize, Qt, QTimer, qVersion
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QSplitter,
                                QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
@@ -24,6 +26,7 @@ from ui.connect_dialog import PROTOCOLS, ConnectDialog
 from ui.editor import Editor
 from ui.file_views import LocalModel, LocalView, RemoteView, has_remote, local_paths
 from ui.icons import icon, picture
+from ui.notifier import Notifier
 from ui.permissions_dialog import PermissionsDialog
 from ui.pouch_panel import PouchPanel
 from ui.sync_dialog import SyncDialog
@@ -62,6 +65,8 @@ def is_filled(path):
 
 
 class MainWindow(QMainWindow):
+    """Bütün parçaları birleştirir. Ağ işleri _run ile arka plana verilir, sonuç Signal ile geri gelir."""
+
     def __init__(self, store=None):
         super().__init__()
         self.setWindowTitle(APP_NAME)
@@ -88,9 +93,12 @@ class MainWindow(QMainWindow):
         self.editor = Editor()
         self.editor.changed.connect(self._save_edited)
 
+        self.notifier = Notifier(self)
+
         self._create_actions()
         self._create_views()
         self._create_layout()
+        self._create_menus()
         self._paint_icons()
         self._restore_layout()
         self._show_connection()
@@ -98,6 +106,7 @@ class MainWindow(QMainWindow):
         self._update_state("Hazır")
 
     def _create_actions(self):
+        """Her komut bir QAction'dır: düğme, menü, sağ tık menüsü ve kısayol aynı nesneyi paylaşır."""
         def add(text, name, slot, shortcut=None, tip=None, color="text"):
             action = QAction(text, self)
             action.triggered.connect(lambda: slot())
@@ -114,7 +123,7 @@ class MainWindow(QMainWindow):
         self.disconnect_action = add("Bağlantıyı kes", "disconnect", self.disconnect_server)
         self.give_up_action = add("Vazgeç", "stop", self.give_up, "Esc", "Bağlanmaktan vazgeç")
         self.cancel_action = add("Aktarımları durdur", "stop", self.transfers.stop_all)
-        self.theme_action = add("Tema", "moon", self.toggle_theme, tip="Açık / koyu tema")
+        self.theme_action = add("Temayı değiştir", "moon", self.toggle_theme, tip="Açık / koyu tema")
         self.local_up_action = add("Üst klasör", "up", self.local_up)
         self.upload_action = add("Gönder", "upload", self.upload, tip="Seçilenleri sunucuya gönder",
                                  color="pop")
@@ -136,6 +145,11 @@ class MainWindow(QMainWindow):
         self.delete_action = add("Sil", "delete", self.delete, "Delete", color="danger")
         self.hidden_action = QAction("Gizli dosyaları göster", self, checkable=True, shortcut="Ctrl+H")
         self.hidden_action.toggled.connect(self.show_hidden)
+        self.quit_action = add("Çık", "disconnect", self.close, "Ctrl+Q")
+        self.quit_action.setMenuRole(QAction.MenuRole.QuitRole)
+        self.shortcuts_action = add("Klavye kısayolları", "search", self.show_shortcuts, "F1")
+        self.about_action = add(f"{APP_NAME} hakkında", "search", self.show_about)
+        self.about_action.setMenuRole(QAction.MenuRole.AboutRole)
 
     def _create_views(self):
         self.local_model = LocalModel(self)
@@ -262,6 +276,41 @@ class MainWindow(QMainWindow):
         layout.addWidget(split(files, bottom, [460, 240], Qt.Orientation.Vertical), 1)
         self.setCentralWidget(page)
 
+    def _create_menus(self):
+        # Menüler yeni işlev yazmaz: araç çubuğundaki QAction nesnelerinin aynısını gösterir.
+        for title, groups in (
+                ("&Dosya", ((self.connect_action, self.disconnect_action),
+                            (self.folder_action, self.edit_action, self.rename_action, self.permissions_action,
+                             self.delete_action),
+                            (self.quit_action,))),
+                ("&Aktarım", ((self.upload_action, self.download_action, self.sync_action), (self.cancel_action,))),
+                ("&Görünüm", ((self.refresh_action, self.hidden_action), (self.theme_action,))),
+                ("&Yardım", ((self.shortcuts_action,), (self.about_action,)))):
+            menu = self.menuBar().addMenu(title)
+            for number, group in enumerate(groups):
+                if number:
+                    menu.addSeparator()
+                menu.addActions(group)
+
+    def shortcuts(self):
+        """Kısayol listesini QAction'lardan üretir, böylece liste hep güncel kalır."""
+        found = {}
+        for action in self.findChildren(QAction):
+            if not action.shortcut().isEmpty():
+                keys = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+                found.setdefault(keys, action.text().replace("&", ""))
+        return found | {"Enter": "Klasörü aç / dosyayı aktar", "Backspace": "Üst klasöre çık"}
+
+    def show_shortcuts(self):
+        rows = "".join(f"<tr><td><b>{keys}</b></td><td style='padding-left:18px'>{text}</td></tr>"
+                       for keys, text in self.shortcuts().items())
+        dialogs.tell(self, "Klavye kısayolları", f"<table cellpadding='3'>{rows}</table>")
+
+    def show_about(self):
+        dialogs.tell(self, APP_NAME, "Cyberduck örnek alınarak Python ve PySide6 (Qt) ile yazılmış dosya aktarım "
+                                     "programı.<br><br>SFTP, FTP, FTPS, WebDAV ve Dropbox destekler.<br><br>"
+                                     f"Python {platform.python_version()}, Qt {qVersion()}")
+
     def _restore_layout(self):
         with suppress(TypeError):
             self.restoreGeometry(QByteArray(settings.get("pencere") or b""))
@@ -295,6 +344,7 @@ class MainWindow(QMainWindow):
             self.welcome.show_saved(self.store.all())
 
     def _update_state(self, message=None):
+        """Seçime ve bağlantıya göre hangi komutların kullanılabileceğini ayarlar."""
         free, online = not self.busy, self.client is not None
         self.give_up_button.setVisible(self.connecting)
         self.connect_button.setVisible(not (online or self.connecting))
@@ -321,6 +371,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(message)
 
     def _run(self, job, on_done, message, on_fail=None, on_late=None):
+        """İşi arka planda başlatır. Bitince on_done, hata olursa on_fail çağrılır."""
         self.busy = True
         self.connecting = on_late is not None
         self.on_fail = on_fail
@@ -379,6 +430,7 @@ class MainWindow(QMainWindow):
 
     def open_connection(self, make, host, port, user="", password="", on_fail=None, folder="",
                         login=None, bookmark=None):
+        """Sunucuya arka planda bağlanır, başarılı olursa dosyaları gösterir."""
         login = login or Login(user, password)
         old, ticket = self.client, self.worker.ticket
         protocol = next((name for name, (kind, *_) in PROTOCOLS.items() if kind is make), "")
@@ -456,6 +508,7 @@ class MainWindow(QMainWindow):
         return home, client.list_dir(home), bool(folder)
 
     def _live_client(self):
+        """Bağlantı koptuysa sessizce yeniden bağlanır."""
         try:
             self.client.home()
         except RemoteError:
@@ -542,6 +595,7 @@ class MainWindow(QMainWindow):
         return self.remote_view.selected_files()
 
     def _change(self, operation, message, after=None):
+        """Sunucuda değişiklik yapan işlerin ortak yolu: işi yap, sonra klasörü yenile."""
         path = self.remote_path
 
         def job():
@@ -575,11 +629,13 @@ class MainWindow(QMainWindow):
         if (t.upload and t.connect is self.connect_again
                 and self.remote_path in (t.target, posixpath.dirname(t.target))):
             self.refresh_timer.start()
+        self.notifier.transfer_finished(t.state, not self.transfers.is_active())
         if t.state == DONE and t in self.edits:
             if not self.editor.open(self.edits.pop(t), t.target):
                 dialogs.tell(self, "Dosya açılamadı", "Bilgisayarında bu dosyayı açacak bir program bulunamadı.")
 
     def _start_transfers(self, upload, pairs, existing):
+        """Hedefte aynı adlılar varsa ne yapılacağını sorar, sonra aktarımları sıraya koyar."""
         action = dialogs.choose(self, "Bunlar hedefte zaten var", dialogs.name_list(existing),
                                 EXISTING) if existing else COMPARE
         if action is None:
@@ -736,6 +792,7 @@ class MainWindow(QMainWindow):
         self._change(operation, "Siliniyor...")
 
     def closeEvent(self, event):
+        """Kapanırken süren iş ve kaydedilmemiş değişiklik varsa sorar, sonra her şeyi düzgün kapatır."""
         if (self.busy or self.transfers.is_active()) and not dialogs.ask(
                 self, "Yine de çıkılsın mı?", "Süren işlem veya aktarım yarıda kalacak.", "Çık", danger=True):
             return event.ignore()
@@ -745,6 +802,7 @@ class MainWindow(QMainWindow):
         settings.put("klasör", self.local_path)
         self.hide()
         self.refresh_timer.stop()
+        self.notifier.close()
         self.worker.silence()
         self.transfers.close()
         self.worker.stop()

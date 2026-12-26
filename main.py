@@ -1,3 +1,4 @@
+"""Programın başladığı yer: Qt uygulamasını kurar, temayı yükler ve ana pencereyi açar."""
 import os
 import sys
 

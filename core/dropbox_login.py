@@ -1,3 +1,4 @@
+"""Dropbox girişi (OAuth 2 + PKCE): izin tarayıcıda verilir, program şifreyi hiç görmez."""
 import secrets
 from base64 import urlsafe_b64encode
 from hashlib import sha256
@@ -15,10 +16,12 @@ PAGE = """<!DOCTYPE html><meta charset="utf-8"><title>OtterFTP</title>
 
 
 def challenge(verifier):
+    """PKCE: gizli değerin özeti gönderilir, kendisi kod alınırken kanıt olarak kullanılır."""
     return urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
 
 
 def wait_for_answer(ask, url, state):
+    """Tarayıcının yanıtını almak için bu bilgisayarda kısa süreli küçük bir web sunucusu açar."""
     arrived, answer = Event(), {}
 
     class Page(BaseHTTPRequestHandler):

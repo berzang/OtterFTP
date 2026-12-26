@@ -1,3 +1,4 @@
+"""Deneme için küçük bir WebDAV sunucusu."""
 import os
 import posixpath
 import re

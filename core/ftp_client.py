@@ -1,3 +1,4 @@
+"""FTP: Python'un kendi ftplib modülü ile şifresiz dosya aktarımı."""
 import ftplib
 import os
 import re
@@ -17,6 +18,7 @@ LIST_LINE = re.compile(
 
 @contextmanager
 def translate_errors():
+    """ftplib hatalarını programın kendi hatalarına çevirir."""
     try:
         yield
     except ftplib.error_perm as e:
@@ -28,6 +30,7 @@ def translate_errors():
 
 
 def parse_mlsd(name, facts):
+    """MLSD (yeni, düzenli liste komutu) yanıtını RemoteFile'a çevirir."""
     modified = None
     if "modify" in facts:
         utc = datetime.strptime(facts["modify"][:14], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
@@ -41,6 +44,7 @@ def parse_mlsd(name, facts):
 
 
 def parse_list(line, now=None):
+    """Eski sunucuların LIST yanıtındaki 'ls -l' benzeri satırı çözer."""
     match = LIST_LINE.fullmatch(line)
     if not match:
         return None
@@ -62,7 +66,7 @@ def parse_list(line, now=None):
 
 
 class EncryptionChosen(RemoteError):
-    pass
+    """Kullanıcı FTP yerine FTPS'i seçti, bağlantı yeniden kurulmalı."""
 
 
 class FTPClient(RemoteClient):
@@ -127,6 +131,7 @@ class FTPClient(RemoteClient):
             return self._session.pwd()
 
     def list_dir(self, path):
+        """Önce MLSD komutunu dener, sunucu bilmiyorsa LIST'e döner."""
         with translate_errors():
             try:
                 return clean_listing(parse_mlsd(*entry) for entry in self._session.mlsd(path))
@@ -154,6 +159,7 @@ class FTPClient(RemoteClient):
 
     @contextmanager
     def _drain_on_abort(self):
+        """Aktarım yarıda kesilince sunucunun son yanıtını okur ki bağlantı kullanılabilir kalsın."""
         try:
             yield
         except (Cancelled, OSError):

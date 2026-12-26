@@ -1,3 +1,4 @@
+"""Giriş bilgileri ve sftp://kullanici@sunucu/klasor gibi adreslerin parçalanması."""
 from dataclasses import dataclass, field
 from urllib.parse import unquote
 
@@ -33,6 +34,7 @@ class Address:
 
 
 def split_address(text, protocol="SFTP"):
+    """Yapıştırılan adresi protokol, kullanıcı, sunucu, port ve klasöre ayırır."""
     text = text.strip().removeprefix("ssh ").strip()
     scheme, mark, rest = text.partition("://")
     found = SCHEMES.get(scheme.lower()) if mark else None

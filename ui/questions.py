@@ -1,3 +1,4 @@
+"""Bağlanırken arka plandan gelen soruları (giriş, parmak izi, şifresiz bağlantı) pencereyle sorar."""
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 

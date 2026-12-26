@@ -1,3 +1,4 @@
+"""Deneme için FTP ve FTPS sunucusu (pyftpdlib)."""
 import threading
 
 from pyftpdlib.authorizers import DummyAuthorizer

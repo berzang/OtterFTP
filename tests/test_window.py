@@ -643,3 +643,45 @@ def test_lost_connection_is_retried_once(window, root, tmp_path, monkeypatch):
     w.transfers.start(second)
     wait(lambda: settled(w))
     assert second.state == FAILED and len(tries) == 4
+
+
+def test_menus_share_toolbar_actions(window):
+    menus = {a.text().replace("&", ""): a.menu().actions() for a in window.menuBar().actions()}
+    assert list(menus) == ["Dosya", "Aktarım", "Görünüm", "Yardım"]
+    assert window.delete_action in menus["Dosya"] and not window.delete_action.isEnabled()
+    select(window, "a.txt")
+    assert window.delete_action.isEnabled()
+    dark = window.dark
+    window.theme_action.trigger()
+    assert window.dark != dark
+
+
+def test_shortcut_list_and_about(window):
+    found = window.shortcuts()
+    assert found["F5"] == "Yenile" and found["Ctrl+N"] == "Sunucuya bağlan" and found["F1"]
+    window.shortcuts_action.trigger()
+    window.about_action.trigger()
+    assert "Ctrl+N" in window.errors[0] and "PySide6" in window.errors[1]
+    window.errors.clear()
+
+
+def test_one_notification_when_queue_ends(window, tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(window.notifier, "send", lambda text, failed: sent.append((text, failed)))
+    monkeypatch.setattr(QApplication, "activeWindow", lambda: None)
+    for name in "12":
+        (tmp_path / name).write_text(name)
+        window.transfers.start(Transfer(True, str(tmp_path / name), f"/{name}", window.connect_again))
+    window.transfers.start(Transfer(True, str(tmp_path / "yok"), "/yok", window.connect_again))
+    wait(lambda: settled(window))
+    assert sent == [("2 aktarım tamamlandı, 1 aktarım başarısız", True)]
+
+
+def test_no_notification_while_window_is_in_use(window, tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(window.notifier, "send", lambda *a: sent.append(a))
+    monkeypatch.setattr(QApplication, "activeWindow", lambda: window)
+    (tmp_path / "1").write_text("1")
+    window.transfers.start(Transfer(True, str(tmp_path / "1"), "/1", window.connect_again))
+    wait(lambda: settled(window))
+    assert not sent

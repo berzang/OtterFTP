@@ -1,3 +1,4 @@
+"""Sunucuya bağlan penceresi ve desteklenen protokollerin listesi (PROTOCOLS)."""
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox)
 

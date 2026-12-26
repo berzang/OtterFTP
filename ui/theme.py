@@ -1,3 +1,4 @@
+"""Açık ve koyu tema: renkler ve QSS (Qt'nin CSS benzeri biçim dili)."""
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -80,6 +81,10 @@ QAbstractScrollArea::corner {{ background: transparent; border: none; }}
 QSplitter::handle {{ background: transparent; }}
 QStatusBar {{ color: {muted}; }}
 QStatusBar::item {{ border: none; }}
+QMenuBar {{ background: {window}; color: {text}; padding: 2px 10px; }}
+QMenuBar::item {{ background: transparent; padding: 5px 10px; border-radius: 6px; }}
+QMenuBar::item:selected {{ background: {selected}; }}
+QMenu::separator {{ height: 1px; background: {line}; margin: 5px 8px; }}
 QMenu {{ background: {card}; color: {text}; border: 1px solid {ink}; padding: 6px; }}
 QMenu::item {{ padding: 7px 24px 7px 14px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {selected}; }}
@@ -104,6 +109,7 @@ def color(name):
 
 
 def apply(dark):
+    """Seçilen temanın renklerini bütün uygulamaya uygular."""
     global current
     current = DARK if dark else LIGHT
     role = QPalette.ColorRole

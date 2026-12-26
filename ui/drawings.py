@@ -1,3 +1,4 @@
+"""QPainter ile elle çizilen parçalar: karşılama resmi ve ilerleme çubuğu."""
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget

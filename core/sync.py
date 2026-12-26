@@ -1,3 +1,4 @@
+"""Eşitleme: iki klasörü karşılaştırır ve aktarılacak dosyaları seçer."""
 import os
 import posixpath
 

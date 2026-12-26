@@ -1,3 +1,4 @@
+"""Dropbox: resmi HTTP API'si ile dosya işlemleri."""
 import http.client
 import json
 import os
@@ -138,6 +139,7 @@ class DropboxClient(RemoteClient):
         return response
 
     def _send(self, server, route, headers, body=None, allowed=(200,)):
+        """İsteği gönderir. Dropbox meşgulse giderek artan sürelerle bekleyip yeniden dener."""
         if self._token is None:
             raise RemoteError("Önce bir sunucuya bağlan.")
         for wait in (1, 2, 4, 8, 16, None):

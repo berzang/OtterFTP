@@ -1,3 +1,4 @@
+"""WebDAV: HTTP üzerinden dosya yönetimi (PROPFIND, PUT, GET, MOVE, DELETE istekleri)."""
 import http.client
 import os
 import ssl
@@ -38,6 +39,7 @@ def check(response, *allowed):
 
 
 def parse_entry(node):
+    """Sunucunun XML yanıtındaki bir kaydı RemoteFile'a çevirir."""
     path = unquote(urlsplit(node.findtext("{DAV:}href", "").strip()).path)
     values = {}
     for block in node.iter("{DAV:}propstat"):

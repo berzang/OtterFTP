@@ -1,3 +1,4 @@
+"""Aktarımın kalbi: önce adımları planlar (plan), sonra sırayla uygular (run)."""
 import os
 import posixpath
 import re
@@ -20,6 +21,8 @@ IGNORED_DOWNLOADS = re.compile(rf"{VERSION_CONTROL}|RCS|SCCS|_darcs|\.file-segme
 
 @dataclass(eq=False)
 class Transfer:
+    """Sıradaki bir aktarım: kaynak, hedef, durum ve yüzde."""
+
     upload: bool
     source: str
     target: str
@@ -48,6 +51,7 @@ class Transfer:
             raise Cancelled("Aktarım durduruldu.")
 
     def resume_offset(self, step, part):
+        """Kaçıncı bayttan devam edileceğini söyler. Kaynak dosya değiştiyse baştan başlatır."""
         record = part, (step.size, step.version)
         resumable = self.partial.get(step.source) == record and step.part_size <= step.size
         self.partial[step.source] = record
@@ -56,6 +60,8 @@ class Transfer:
 
 @dataclass(frozen=True)
 class Step:
+    """Planın tek bir adımı: bir dosyayı aktar ya da bir klasörü oluştur."""
+
     source: str
     target: str
     size: int = 0
@@ -71,6 +77,7 @@ def listing(client, folder):
 
 
 def plan_upload(client, t, local, remote, siblings):
+    """Gönderilecekleri klasörlerin içine girerek (özyineleme) adım adım listeler."""
     t.check()
     name = posixpath.basename(remote)
     old = siblings.get(name)
@@ -97,6 +104,7 @@ def plan_upload_inside(client, t, local, remote, children):
 
 
 def plan_download(client, t, remote, local, info):
+    """İndirilecekleri klasörlerin içine girerek (özyineleme) adım adım listeler."""
     t.check()
     if os.path.isfile(local) if info.is_dir else os.path.isdir(local):
         raise RemoteError(f"Hedefte aynı adda başka türde bir öğe var: {info.name}")
@@ -121,6 +129,7 @@ def plan_download_inside(client, t, remote, local):
 
 
 def upload_step(client, t, step, progress):
+    """Bir adımı gönderir: önce geçici ada yükler, bitince asıl adını verir."""
     if step.is_dir:
         if not step.old:
             client.mkdir(step.target)
@@ -145,6 +154,7 @@ def keep_mode(path, mode, least):
 
 
 def download_step(client, t, step, progress):
+    """Bir adımı indirir: önce geçici dosyaya yazar, bitince asıl adını verir."""
     if step.is_dir:
         if not os.path.isdir(step.target):
             os.makedirs(step.target)
@@ -162,6 +172,7 @@ def download_step(client, t, step, progress):
 
 
 def save(client, local, remote):
+    """Editörde değişen dosyayı sunucudakinin yerine koyar."""
     old = listing(client, posixpath.dirname(remote)).get(posixpath.basename(remote))
     if client.uploads_whole or old and old.is_link:
         return client.upload(local, remote)
@@ -191,6 +202,7 @@ def target_info(t, step):
 
 
 def difference(t, step):
+    """Kaynak ile hedefi tarih ve boyuta göre karşılaştırır: yeni, değişmiş, çakışma ya da aynı (None)."""
     target = target_info(t, step)
     if target is None:
         return NEW
@@ -224,6 +236,7 @@ def dated_name(name, taken, is_dir):
 
 
 def settle_name(client, t):
+    """'Yeni adla aktar' ve 'Eskisinin adını değiştir' seçeneklerini uygular."""
     if t.action not in (RENAME, RENAME_OLD):
         return
     path = posixpath if t.upload else os.path
@@ -244,6 +257,7 @@ def settle_name(client, t):
 
 
 def wanted(t, step):
+    """Bu adım, kullanıcının seçimine göre aktarılmalı mı?"""
     if t.only is not None:
         return step.source in t.only
     if step.is_dir or t.action == OVERWRITE:
@@ -270,6 +284,7 @@ def plan(client, t):
 
 
 def run(client, t, notify):
+    """Aktarımı baştan sona yürütür. notify, ekrandaki yüzdeyi güncellemek için çağrılır."""
     t.detail = "Hazırlanıyor"
     notify(t)
     settle_name(client, t)
@@ -311,6 +326,7 @@ def run(client, t, notify):
 
 
 def delete_tree(client, path, is_dir):
+    """Klasörü içindekilerle siler. Çoğu protokol yalnızca boş klasörü sildiği için önce içi boşaltılır."""
     if is_dir:
         try:
             client.delete_file(path)
@@ -332,6 +348,7 @@ def new_mode(file, bits, mask, inside=False):
 
 
 def change_mode(client, path, file, bits, mask=0o777, recursive=False, inside=False):
+    """İzinleri değiştirir, istenirse klasörün içindekilere de uygular."""
     mode = new_mode(file, bits, mask, inside)
     deeper = recursive and file.is_dir and not file.is_link
     stays_open = mode & 0o500 == 0o500
@@ -346,6 +363,7 @@ def change_mode(client, path, file, bits, mask=0o777, recursive=False, inside=Fa
 
 
 def clean_up(client, t):
+    """Yarım kalan geçici dosyaları siler."""
     for part, _ in t.partial.values():
         with suppress(RemoteError, OSError):
             if not t.upload:

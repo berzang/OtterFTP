@@ -1,3 +1,4 @@
+"""Deneme FTPS sunucusu için kendinden imzalı sertifika üretir."""
 from datetime import datetime, timedelta, timezone
 
 from cryptography import x509

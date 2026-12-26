@@ -1,3 +1,4 @@
+"""Simgeler: SVG çizgilerinden üretilir, böylece renkleri temaya uyar."""
 from functools import lru_cache
 
 from PySide6.QtCore import QByteArray, QRectF, Qt

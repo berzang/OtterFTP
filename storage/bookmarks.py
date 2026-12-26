@@ -1,3 +1,4 @@
+"""Kayıtlı bağlantılar: bilgiler JSON dosyasında, şifreler sistemin anahtarlığında durur."""
 import json
 import os
 from contextlib import suppress
@@ -33,6 +34,7 @@ class BookmarkStore:
         self._path = path
 
     def all(self):
+        """Kayıtları okur. Dosya bozuksa silmez, .bozuk adıyla kenara koyar."""
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             known = Bookmark.__dataclass_fields__
@@ -58,6 +60,7 @@ class BookmarkStore:
 
     @staticmethod
     def remember(name, password):
+        """Şifreyi dosyaya değil, işletim sisteminin anahtarlığına yazar."""
         if not password:
             return True
         try:

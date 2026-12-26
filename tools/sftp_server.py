@@ -1,3 +1,4 @@
+"""Deneme için SFTP sunucusu (paramiko)."""
 import os
 import socket
 import threading

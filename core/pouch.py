@@ -1,3 +1,4 @@
+"""Kese: farklı klasörlerden seçilen dosyaların listesi. Aynı adlı dosyalara numara verir."""
 import os
 
 from core.remote_client import local_name

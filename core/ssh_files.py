@@ -1,3 +1,4 @@
+"""~/.ssh klasöründeki dosyaları okur: config, anahtarlar ve known_hosts."""
 import hmac
 import os
 import re

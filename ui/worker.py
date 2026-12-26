@@ -1,3 +1,4 @@
+"""Ağ işlerini arka plan iş parçacığında çalıştırır, böylece pencere donmaz."""
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as NotYet
 
@@ -7,6 +8,9 @@ from core.remote_client import Cancelled
 
 
 class Worker(QObject):
+    """Tek iş parçacıklı havuz. Sonucu Signal ile gönderir, çünkü Qt'de arayüze yalnızca
+    ana iş parçacığı dokunabilir."""
+
     done = Signal(object, object)
     failed = Signal(str)
     question = Signal(str, dict, object)
@@ -33,12 +37,14 @@ class Worker(QObject):
             on_late(result)
 
     def abandon(self):
+        """Bekleyen işten vazgeçer. Bilet (ticket) değiştiği için geç gelen sonuç dikkate alınmaz."""
         self.ticket += 1
         self._pool.shutdown(wait=False, cancel_futures=True)
         self._pool = ThreadPoolExecutor(max_workers=1)
         self.failed.emit("")
 
     def ask(self, kind, **info):
+        """Arka plandan kullanıcıya soru sorar ve yanıt gelene kadar bekler."""
         answer = Future()
         self.question.emit(kind, info, answer)
         while not self._stopped:

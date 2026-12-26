@@ -1,3 +1,4 @@
+"""SFTP: SSH üzerinden dosya aktarımı (paramiko kütüphanesi)."""
 import os
 import stat
 from contextlib import contextmanager, suppress
@@ -15,6 +16,7 @@ WINDOW = 64 * BLOCK
 
 
 def read_windows(source, start, size):
+    """Birçok bloğu aynı anda ister. Tek tek beklemekten çok daha hızlıdır."""
     for window in range(start, size, WINDOW):
         end = min(window + WINDOW, size)
         yield from source.readv([(at, min(BLOCK, end - at)) for at in range(window, end, BLOCK)])
@@ -22,6 +24,7 @@ def read_windows(source, start, size):
 
 @contextmanager
 def translate_errors():
+    """paramiko hatalarını programın kendi hatalarına çevirir."""
     try:
         yield
     except paramiko.AuthenticationException as e:
@@ -59,6 +62,7 @@ class SFTPClient(RemoteClient):
             self.can_chmod = "for_Windows" not in self._transport.remote_version
 
     def _check_host(self, transport, name):
+        """Sunucunun anahtarı tanıdık mı bakar, değilse kullanıcıya sorar (araya girme saldırısına karşı)."""
         known = ssh_files.known_keys(name, (self._known_hosts, ssh_files.OWN_KNOWN_HOSTS))
         kinds = {key.get_name() for key in known}
         options = transport.get_security_options()
@@ -72,6 +76,7 @@ class SFTPClient(RemoteClient):
                 ssh_files.remember_key(name, key, self._known_hosts)
 
     def _authenticate(self, transport, config):
+        """Sunucunun izin verdiği giriş yollarını dener: SSH anahtarı, şifre, soru-cevap."""
         login = self.login
         if not login.user:
             raise AuthError("Kullanıcı adını yaz.")
@@ -268,6 +273,7 @@ class SFTPClient(RemoteClient):
             self._session.rename(old, new)
 
     def replace(self, old, new):
+        """Var olan dosyanın üzerine taşır. Sunucu bunu desteklemiyorsa önce eskisini siler."""
         with translate_errors():
             try:
                 self._session.posix_rename(old, new)

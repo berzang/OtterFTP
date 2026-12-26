@@ -1,3 +1,4 @@
+"""Giriş bilgisi eksik ya da yanlışsa açılan pencere."""
 import getpass
 
 from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit

@@ -1,3 +1,4 @@
+"""Sunucudaki dosyayı bilgisayardaki editörde açar, kaydedildiğini fark edince haber verir."""
 import os
 import posixpath
 import tempfile
@@ -26,6 +27,8 @@ def show(path):
 
 @dataclass
 class Session:
+    """Editörde açık bir dosya. Damgalar (tarih, boyut) değişikliği anlamak için tutulur."""
+
     local: str
     synced: tuple
     seen: tuple
@@ -56,6 +59,7 @@ class Editor(QObject):
         return session is not None and self._is_unsaved(session) and show(session.local)
 
     def _check(self):
+        """Zamanlayıcı ile çalışır: dosya değişmiş ve yazılması bitmişse 'changed' sinyali verir."""
         if QApplication.activeModalWidget():
             return
         for remote, session in self._sessions.items():

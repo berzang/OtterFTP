@@ -14,7 +14,27 @@ alınarak Python ile yazıldı.
 - **Düzenleme:** sunucudaki dosyayı kendi editöründe açma, kaydedince geri gönderme
 - **Kayıtlı bağlantılar:** şifreler sistemin anahtarlığında saklanır
 - **Kese:** farklı klasörlerden dosya biriktirip tek seferde taşıma
-- Açık ve koyu tema
+- **Bildirim:** başka bir pencerede çalışırken aktarımlar bitince haber verir
+- Menü çubuğu, klavye kısayolları (listesi F1'de), açık ve koyu tema
+
+## Neden PySide6?
+
+Ödev bir masaüstü ya da web uygulaması istiyordu. Dosya aktarım programı bilgisayardaki dosyalara doğrudan
+erişmeli ve uzun süre arka planda çalışabilmeli, bu yüzden masaüstünü seçtik. PySide6, Qt'nin resmi Python
+kütüphanesidir ve aynı kod Windows, macOS ve Linux'ta çalışır. Kullandığımız özellikleri:
+
+| Qt özelliği | Programda nerede |
+|---|---|
+| Signal / Slot | Arka plandaki işin sonucunu arayüze güvenle iletmek |
+| `QAction` | Düğme, menü, sağ tık menüsü ve kısayolun aynı komutu paylaşması |
+| `QFileSystemModel` | Bilgisayardaki dosyaların listesi, değişince kendiliğinden yenilenir |
+| Sürükle-bırak (`QMimeData`, `QDrag`) | İki liste ve keseler arasında dosya taşımak |
+| `QSystemTrayIcon` | Aktarım bitince sistem bildirimi |
+| QSS ve `QPalette` | Açık ve koyu tema |
+| `QSettings` | Tema, pencere boyutu ve son klasörü hatırlamak |
+| `QSplitter`, `QStackedWidget` | Boyutu ayarlanan bölmeler, karşılama ekranı |
+| `QPainter`, `QSvgRenderer` | İlerleme çubuğu ve temaya uyan simgeler |
+| `QTranslator` | Qt'nin hazır pencerelerinin Türkçe görünmesi |
 
 ## İndir
 
@@ -33,6 +53,8 @@ Mac'te macOS 14 veya üstü gerekir. Uyarılar, paketler ücretli bir geliştiri
 Python 3.12 veya üstü gerekir.
 
 **Linux / macOS**
+
+Ubuntu ve Debian'da önce şu paket gerekir: `sudo apt install libxcb-cursor0`
 
 ```bash
 git clone https://github.com/berzang/OtterFTP.git

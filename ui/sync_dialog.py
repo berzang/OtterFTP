@@ -1,3 +1,4 @@
+"""Eşitleme penceresi: farkları listeler, kullanıcı aktarılacakları işaretler."""
 import os
 import posixpath
 

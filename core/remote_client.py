@@ -1,3 +1,4 @@
+"""Bütün protokollerin ortak temeli: RemoteClient soyut sınıfı, hata türleri ve ortak yardımcılar."""
 import os
 import re
 import socket
@@ -17,15 +18,15 @@ WINDOWS_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNOREC
 
 
 class RemoteError(Exception):
-    pass
+    """Kullanıcıya gösterilecek, Türkçe mesajlı hata."""
 
 
 class AuthError(RemoteError):
-    pass
+    """Kullanıcı adı ya da şifre kabul edilmedi."""
 
 
 class Cancelled(RemoteError):
-    pass
+    """Kullanıcı vazgeçti, hata mesajı gösterilmez."""
 
 
 REASONS = (
@@ -53,6 +54,7 @@ REASONS = (
 
 
 def find_server(host, port, seconds=8):
+    """Sunucu adını IP adresine çevirir. Ayrı iş parçacığında bekler ki uzun sürerse vazgeçilebilsin."""
     answer = Future()
 
     def look():
@@ -84,6 +86,7 @@ def dial(host, port):
 
 
 def explain(error):
+    """İngilizce sistem hatasını anlaşılır Türkçe mesaja çevirir."""
     text = f"{error} {type(error).__name__}".lower()
     for patterns, message in REASONS:
         if any(p in text for p in patterns.split("|")):
@@ -93,6 +96,8 @@ def explain(error):
 
 @dataclass(frozen=True)
 class RemoteFile:
+    """Sunucudaki bir dosya ya da klasör."""
+
     name: str
     is_dir: bool
     size: int = 0
@@ -107,6 +112,7 @@ class RemoteFile:
 
     @property
     def mode(self):
+        """'-rw-r--r--' yazısını 0o644 sayısına çevirir."""
         if len(self.permissions) != 10:
             return None
         flags = self.permissions[1:]
@@ -120,6 +126,7 @@ def clean_listing(files):
 
 
 def local_name(name, windows=WINDOWS):
+    """Windows'ta yasak olan karakterleri ve adları değiştirir."""
     if not windows:
         return name
     name = WINDOWS_FORBIDDEN.sub("_", name)
@@ -128,6 +135,7 @@ def local_name(name, windows=WINDOWS):
 
 @contextmanager
 def safe_target(local):
+    """Önce .part dosyasına yazar, iş bitince asıl adını verir. Yarıda kalırsa eski dosya bozulmaz."""
     part = f"{local}.part"
     try:
         yield part
@@ -138,6 +146,9 @@ def safe_target(local):
 
 
 class RemoteClient(ABC):
+    """Her protokolün uyması gereken ortak arayüz (soyut sınıf). Ana pencere yalnızca bu metotları bilir,
+    bu yüzden yeni protokol eklemek için arayüzü değiştirmek gerekmez."""
+
     can_chmod = True
     uses_keys = False
     needs_password = True
@@ -148,6 +159,7 @@ class RemoteClient(ABC):
         self.login = Login()
 
     def connect(self, host, port, user="", password=None, login=None):
+        """Bağlanır. Şifre yanlışsa kullanıcıya yeniden sorar."""
         self.close()
         self.login = login or Login(user, password or "")
         if self._ask and not self._is_complete(host):

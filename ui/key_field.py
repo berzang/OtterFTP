@@ -1,3 +1,4 @@
+"""SSH anahtarı seçme alanı: yazı kutusu ve dosya seçme düğmesi."""
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QPushButton, QWidget

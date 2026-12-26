@@ -1,3 +1,4 @@
+"""Soldaki (bilgisayar) ve sağdaki (sunucu) dosya listeleri: sıralama, arama, sürükle-bırak."""
 import os
 import unicodedata
 
@@ -33,6 +34,8 @@ def has_remote(mime):
 
 
 class DropMixin:
+    """Sürükle-bırak ortak kodu."""
+
     def _setup_drop(self):
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragEnabled(True)
@@ -49,6 +52,8 @@ class DropMixin:
 
 
 class FileViewMixin(DropMixin):
+    """İki dosya listesinin ortak özellikleri: arama, gizli dosyalar, klavye."""
+
     _search = ""
     show_hidden = False
 
@@ -93,6 +98,8 @@ class FileViewMixin(DropMixin):
 
 
 class LocalModel(QFileSystemModel):
+    """Bilgisayardaki dosyalar. QFileSystemModel klasörü kendisi izler, değişiklik olunca liste yenilenir."""
+
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if role == Qt.ItemDataRole.DecorationRole and index.column() == 0:
             return file_icon(self.fileName(index), self.isDir(index))
@@ -149,6 +156,7 @@ class RemoteItem(QTreeWidgetItem):
         self.setIcon(0, file_icon(f.name, f.is_dir))
 
     def __lt__(self, other):
+        """Sıralama kuralı: klasörler hep üstte kalır."""
         a, b, view = self.file, other.file, self.treeWidget()
         ascending = view.header().sortIndicatorOrder() == Qt.SortOrder.AscendingOrder
         if a.is_dir != b.is_dir:

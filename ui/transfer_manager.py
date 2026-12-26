@@ -1,3 +1,4 @@
+"""Aktarım sırası: aktarımları arka planda tek tek yapar, bağlantı koparsa bir kez yeniden dener."""
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -11,6 +12,8 @@ RETRY_DELAY = 2
 
 
 class TransferManager(QObject):
+    """Aktarımların kendi bağlantısı vardır, böylece aktarım sürerken klasörlerde gezilebilir."""
+
     updated = Signal(object)
     finished = Signal(object)
     _ended = Signal(object)
@@ -94,6 +97,7 @@ class TransferManager(QObject):
         self._ended.emit(t)
 
     def _run(self, t):
+        """Aktarımı çalıştırır. Bağlantı koptuysa yeniden bağlanıp bir kez daha dener."""
         try:
             return run(self._ready_client(t), t, self.updated.emit)
         except (Cancelled, AuthError):

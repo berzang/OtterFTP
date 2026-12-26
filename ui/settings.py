@@ -1,3 +1,4 @@
+"""QSettings ile kalıcı ayarlar: tema, pencere boyutu, son klasör."""
 from PySide6.QtCore import QSettings
 
 from core.config import CONFIG_DIR

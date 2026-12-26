@@ -1,3 +1,4 @@
+"""Aktarımlar sekmesi: durum, ilerleme ve durdur / devam et düğmeleri."""
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 

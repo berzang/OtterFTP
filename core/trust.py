@@ -1,3 +1,4 @@
+"""Sunucu sertifikalarının doğrulanması ve kullanıcının onayladıklarının hatırlanması."""
 import hashlib
 import json
 import ssl
@@ -12,6 +13,7 @@ KNOWN_CERTS = CONFIG_DIR / "known_certs.json"
 
 
 def fingerprint(sock):
+    """Sertifikanın SHA-256 özeti. Kullanıcı bunu görüp onaylar."""
     return "SHA256:" + hashlib.sha256(sock.getpeercert(binary_form=True)).hexdigest()
 
 
@@ -29,6 +31,7 @@ def unchecked_context():
 
 
 def confirm(ask, login, host, found, what, changed):
+    """Tanınmayan ya da değişmiş sunucu için kullanıcıya sorar."""
     if found in login.trusted:
         return False
     if not ask:

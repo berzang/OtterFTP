@@ -1,3 +1,4 @@
+"""Dosya izinleri (chmod) penceresi: kutucuklar ve 644 gibi sayı birlikte çalışır."""
 from html import escape
 
 from PySide6.QtCore import QRegularExpression, Qt

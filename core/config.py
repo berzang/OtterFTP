@@ -1,3 +1,4 @@
+"""Program genelindeki sabitler: ad, Dropbox uygulama anahtarı (gizli değildir) ve ayar klasörü."""
 from pathlib import Path
 
 APP_NAME = "OtterFTP"

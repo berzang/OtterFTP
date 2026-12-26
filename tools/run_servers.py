@@ -1,3 +1,4 @@
+"""Bütün deneme sunucularını bu bilgisayarda başlatır."""
 import threading
 from pathlib import Path
 

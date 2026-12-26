@@ -1,3 +1,4 @@
+"""FTPS: FTP'nin TLS ile şifrelenmiş hali. FTPClient'tan türer, yalnızca bağlantı kısmı farklıdır."""
 import ftplib
 import ssl
 from contextlib import suppress
@@ -8,6 +9,8 @@ from core.remote_client import TIMEOUT
 
 
 class TLSSocket(ssl.SSLSocket):
+    """Aktarım yarıda kesilince TLS bağlantısını düzgün kapatır, sunucu dosyayı böylece bırakır."""
+
     def __exit__(self, kind, *rest):
         if kind:
             with suppress(OSError, ValueError):
@@ -17,6 +20,8 @@ class TLSSocket(ssl.SSLSocket):
 
 
 class TLSConnection(ftplib.FTP_TLS):
+    """Veri bağlantısında da aynı TLS oturumunu ve aynı sertifikayı şart koşar."""
+
     trusted = None
 
     def ntransfercmd(self, cmd, rest=None):
@@ -39,6 +44,7 @@ class FTPSClient(FTPClient):
         self._known_certs = known_certs
 
     def _greet(self, host, port):
+        """Sertifika güvenilir değilse parmak izini kullanıcıya onaylatır."""
         try:
             return self._handshake(trust.checked_context(), host, port)
         except ssl.SSLCertVerificationError:
