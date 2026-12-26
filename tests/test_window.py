@@ -4,7 +4,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QTimer, QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent
+from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QKeySequence
 from PySide6.QtWidgets import QApplication, QPushButton, QRadioButton
 
 from core.ftp_client import FTPClient
@@ -657,11 +657,12 @@ def test_menus_share_toolbar_actions(window):
 
 
 def test_shortcut_list_and_about(window):
+    connect_keys = QKeySequence("Ctrl+N").toString(QKeySequence.SequenceFormat.NativeText)  # Mac'te ⌘N
     found = window.shortcuts()
-    assert found["F5"] == "Yenile" and found["Ctrl+N"] == "Sunucuya bağlan" and found["F1"]
+    assert found["F5"] == "Yenile" and found[connect_keys] == "Sunucuya bağlan" and found["F1"]
     window.shortcuts_action.trigger()
     window.about_action.trigger()
-    assert "Ctrl+N" in window.errors[0] and "PySide6" in window.errors[1]
+    assert connect_keys in window.errors[0] and "PySide6" in window.errors[1]
     window.errors.clear()
 
 
