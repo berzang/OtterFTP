@@ -9,6 +9,7 @@ from core.remote_client import (TIMEOUT, AuthError, Cancelled, RemoteClient, Rem
                                 clean_listing, explain, find_server)
 
 BLOCK = 64 * 1024
+ABORT_WAIT = 5
 MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec"
 LIST_LINE = re.compile(
     r"([-dl]\S{9})\S?\s+\d+\s+(\S+\s+\S+)\s+(\d+)\s+([A-Z][a-z]{2})\s+(\d+)\s+([\d:]+) (.+)")
@@ -156,9 +157,17 @@ class FTPClient(RemoteClient):
         try:
             yield
         except (Cancelled, OSError):
-            with suppress(*ftplib.all_errors):
-                self._session.voidresp()
+            self._finish_abort()
             raise
+
+    def _finish_abort(self):
+        try:
+            self._session.sock.settimeout(ABORT_WAIT)
+            with suppress(ftplib.Error):
+                self._session.voidresp()
+            self._session.sock.settimeout(TIMEOUT)
+        except (OSError, EOFError, AttributeError):
+            self.close()
 
     @staticmethod
     def _counter(done, total, progress):

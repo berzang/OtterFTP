@@ -27,7 +27,7 @@ Hazır paketler [Releases](https://github.com/berzang/OtterFTP/releases) sayfas�
 | Mac (Intel) | `OtterFTP-Mac-Intel.zip` | Aynısı |
 | Linux | `OtterFTP-Linux.tar.gz` | `tar -xzf OtterFTP-Linux.tar.gz && ./OtterFTP` |
 
-Uyarılar, paketler ücretli bir geliştirici sertifikasıyla imzalanmadığı için çıkar.
+Mac'te macOS 14 veya üstü gerekir. Uyarılar, paketler ücretli bir geliştirici sertifikasıyla imzalanmadığı için çıkar.
 
 ## Kaynak koddan çalıştırma
 

@@ -1,4 +1,5 @@
 import os
+import re
 import socket
 from abc import ABC, abstractmethod
 from concurrent.futures import Future
@@ -10,6 +11,9 @@ from threading import Thread
 from core.login import Login
 
 TIMEOUT = 30
+WINDOWS = os.name == "nt"
+WINDOWS_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]|[. ]$')
+WINDOWS_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 
 
 class RemoteError(Exception):
@@ -113,6 +117,13 @@ class RemoteFile:
 def clean_listing(files):
     safe = (f for f in files if f.name not in ("", ".", "..") and "/" not in f.name)
     return sorted(safe, key=lambda f: (not f.is_dir, f.name.lower()))
+
+
+def local_name(name, windows=WINDOWS):
+    if not windows:
+        return name
+    name = WINDOWS_FORBIDDEN.sub("_", name)
+    return f"_{name}" if WINDOWS_RESERVED.match(name) else name
 
 
 @contextmanager

@@ -11,7 +11,7 @@ from core.remote_client import Cancelled, RemoteError, RemoteFile, clean_listing
 from core.ftps_client import FTPSClient
 from core.sftp_client import SFTPClient
 from core.webdav_client import PlainWebDAVClient, WebDAVClient
-from tests.conftest import agree
+from tests.conftest import POSIX, agree
 from tools import ftp_server, sftp_server, webdav_server
 
 
@@ -129,12 +129,39 @@ def test_dangerous_names_are_dropped():
 
 
 def test_chmod(client, root):
-    if not client.can_chmod:
+    if not client.can_chmod or not POSIX:
         pytest.skip("protokol desteklemiyor")
     for mode in (0o600, 0o755):
         client.chmod("/a.txt", mode)
         assert (root / "a.txt").stat().st_mode & 0o777 == mode
         assert client.list_dir("/")[1].mode == mode
+
+
+def test_names_are_made_safe_for_windows():
+    names = ("a.txt", "a:b?.txt", "..\\..\\x", "C:", "son.", "nul.txt", "CONsole", "şarkı *.mp3")
+    assert [remote_client.local_name(n, True) for n in names] == [
+        "a.txt", "a_b_.txt", ".._.._x", "C_", "son_", "_nul.txt", "CONsole", "şarkı _.mp3"]
+    assert remote_client.local_name("a:b", False) == "a:b"
+
+
+def test_ftp_reconnects_when_stop_is_not_answered(root, tmp_path, monkeypatch):
+    port = ftp_server.start_server(root).address[1]
+    (tmp_path / "b").write_bytes(b"x" * 1_000_000)
+
+    def silent():
+        raise TimeoutError
+
+    def stop(*args):
+        monkeypatch.setattr(c._ftp, "voidresp", silent)
+        raise Cancelled("dur")
+    with FTPClient() as c:
+        c.connect("127.0.0.1", port, "demo", "demo")
+        with pytest.raises(Cancelled):
+            c.upload(str(tmp_path / "b"), "/b", stop)
+        with pytest.raises(RemoteError):
+            c.home()
+        c.connect("127.0.0.1", port, "demo", "demo")
+        assert c.home() == "/"
 
 
 def test_mode_parsing():

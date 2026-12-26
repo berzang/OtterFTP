@@ -8,7 +8,7 @@ from core import transfer
 from core.remote_client import RemoteError
 from core.sftp_client import SFTPClient
 from core.transfer import COMPARE, OVERWRITE, RENAME, RENAME_OLD, SKIP, Transfer, save
-from tests.conftest import agree
+from tests.conftest import POSIX, agree
 
 
 @pytest.fixture
@@ -105,7 +105,7 @@ def test_replaced_download_is_discarded(client, root, tmp_path):
 def test_download_keeps_execute_permission(client, root, tmp_path):
     (root / "a.txt").chmod(0o750)
     transfer.run(client, Transfer(False, "/a.txt", str(tmp_path / "x")), lambda t: None)
-    assert bool((tmp_path / "x").stat().st_mode & 0o100) == client.can_chmod
+    assert bool((tmp_path / "x").stat().st_mode & 0o100) == (client.can_chmod and POSIX)
 
 
 def test_upload_writes_through_link(client, root, tmp_path):
@@ -135,5 +135,5 @@ def test_interrupted_save_keeps_old_file(client, root, tmp_path, monkeypatch):
     monkeypatch.undo()
     save(client, str(tmp_path / "x"), "/a.txt")
     assert (root / "a.txt").read_text() == "yeni"
-    if client.can_chmod:
+    if client.can_chmod and POSIX:
         assert (root / "a.txt").stat().st_mode & 0o777 == 0o640

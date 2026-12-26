@@ -30,7 +30,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        self.body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        size = int(self.headers.get("Content-Length", 0))
+        self.body = self.rfile.read(size)
+        if len(self.body) < size:
+            self.close_connection = True
+            return
         self.server.calls.append(self.path)
         try:
             if self.path == "/oauth2/token":

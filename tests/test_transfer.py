@@ -1,18 +1,20 @@
 import os
+from functools import partial
 
 import pytest
 
 from core import transfer
 from core.remote_client import Cancelled, RemoteError
 from core.transfer import Transfer, clean_up
-from tests.conftest import agree
+from tests.conftest import POSIX, agree
 
 
 @pytest.fixture
 def client(server):
     make, port = server
     with make(agree) as c:
-        c.connect("127.0.0.1", port, "demo", "demo")
+        c.again = partial(c.connect, "127.0.0.1", port, "demo", "demo")
+        c.again()
         yield c
 
 
@@ -28,6 +30,10 @@ def stop_halfway(client, t):
     with pytest.raises(Cancelled):
         transfer.run(client, t, notify)
     t.cancelled.clear()
+    try:
+        client.home()
+    except RemoteError:
+        client.again()
 
 
 def first_percent(client, t):
@@ -50,7 +56,7 @@ def test_folder_round_trip_and_merge(client, root, tmp_path):
 
     target = tmp_path / "geri"
     go(client, Transfer(False, "/proje", str(target)))
-    found = sorted(str(p.relative_to(target)) for p in target.rglob("*"))
+    found = sorted(p.relative_to(target).as_posix() for p in target.rglob("*"))
     assert found == ["alt", "alt/bos", "alt/sifir", "alt/y.txt", "x.txt"]
 
 
@@ -66,7 +72,7 @@ def test_stop_and_resume(client, root, tmp_path):
     assert (root / "big.bin").read_text() == "eski"
     assert first_percent(client, up) > (5 if client.can_chmod else 0)
     assert (root / "big.bin").read_bytes() == data
-    if client.can_chmod:
+    if client.can_chmod and POSIX:
         assert (root / "big.bin").stat().st_mode & 0o777 == 0o640
 
     target.write_text("eski")
@@ -158,7 +164,7 @@ def test_missing_source(client, tmp_path):
 
 
 def test_recursive_permissions(client, root):
-    if not client.can_chmod:
+    if not client.can_chmod or not POSIX:
         pytest.skip("protokol desteklemiyor")
     deep = root / "Belgeler" / "ic"
     deep.mkdir()
@@ -192,7 +198,7 @@ def test_download_takes_server_permissions(client, root, tmp_path):
     (root / "Belgeler").chmod(0o555)
     transfer.run(client, Transfer(False, "/Belgeler", str(tmp_path / "B")), lambda t: None)
     (root / "Belgeler").chmod(0o755)
-    if client.can_chmod:
+    if client.can_chmod and POSIX:
         assert (tmp_path / "B").stat().st_mode & 0o777 == 0o755
         assert (tmp_path / "B" / "a").stat().st_mode & 0o777 == 0o666
 

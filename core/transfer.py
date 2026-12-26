@@ -7,7 +7,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from core.remote_client import Cancelled, RemoteError
+from core.remote_client import Cancelled, RemoteError, local_name
 
 WAITING, RUNNING, DONE, STOPPED, FAILED = "Bekliyor", "Aktarılıyor", "Tamamlandı", "Durduruldu", "Hata"
 PART = ".otterpart"
@@ -116,7 +116,8 @@ def plan_download_inside(client, t, remote, local):
         elif not f.downloadable:
             t.online_only.add(posixpath.join(remote, f.name))
         elif not (f.is_dir and f.is_link) and not f.name.endswith(PART):
-            yield from plan_download(client, t, posixpath.join(remote, f.name), os.path.join(local, f.name), f)
+            yield from plan_download(client, t, posixpath.join(remote, f.name),
+                                     os.path.join(local, local_name(f.name)), f)
 
 
 def upload_step(client, t, step, progress):

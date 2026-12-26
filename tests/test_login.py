@@ -11,7 +11,7 @@ from core.login import Address, Login, split_address
 from core.remote_client import AuthError, Cancelled, RemoteError
 from core.sftp_client import SFTPClient
 from core.webdav_client import PlainWebDAVClient, WebDAVClient
-from tests.conftest import agree
+from tests.conftest import POSIX, agree
 from tools import ftp_server, sftp_server, webdav_server
 from tools.sftp_server import _Auth
 
@@ -104,7 +104,7 @@ def test_unknown_host_once_always_and_refused(sftp_port, ssh):
         with SFTPClient(ask) as c:
             c.connect(HOST, sftp_port, "demo", "demo")
     assert ask.count("host") == 1 and known.read_text().startswith(f"[{HOST}]:{sftp_port} ssh-rsa ")
-    assert known.stat().st_mode & 0o777 == 0o600
+    assert not POSIX or known.stat().st_mode & 0o777 == 0o600
     with SFTPClient() as c:
         c.connect(HOST, sftp_port, "demo", "demo")
     with pytest.raises(RemoteError, match="güvenilmedi"):

@@ -132,7 +132,7 @@ def test_busy_server_is_tried_again(server, monkeypatch, tmp_path):
 
 def test_same_name_in_other_case(server, root, tmp_path):
     source = tmp_path / "A.TXT"
-    source.write_text("başka")
+    source.write_text("başka", encoding="utf-8")
     with connect(server) as client:
         job = transfer.Transfer(True, str(source), "/A.TXT")
         with pytest.raises(RemoteError, match="zaten var"):
@@ -140,7 +140,7 @@ def test_same_name_in_other_case(server, root, tmp_path):
         with pytest.raises(RemoteError, match="küçük harf"):
             client.rename("/a.txt", "/A.txt")
         client.upload(str(source), "/a.txt")
-    assert (root / "a.txt").read_text() == "başka"
+    assert (root / "a.txt").read_text(encoding="utf-8") == "başka"
 
 
 def test_online_documents_are_skipped(server, root, tmp_path):

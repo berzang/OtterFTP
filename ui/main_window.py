@@ -14,7 +14,7 @@ from core.ftp_client import EncryptionChosen
 from core.ftps_client import FTPSClient
 from core.login import Login
 from core.pouch import Pouch
-from core.remote_client import Cancelled, RemoteError
+from core.remote_client import Cancelled, RemoteError, local_name
 from core.sync import compare
 from core.transfer import (COMPARE, DONE, FAILED, OVERWRITE, PART, RENAME, RENAME_OLD, SKIP, Transfer,
                            change_mode, delete_tree, new_mode, save)
@@ -521,7 +521,7 @@ class MainWindow(QMainWindow):
         if f.is_dir:
             self.open_remote(self._remote(f.name))
         elif not self.busy:
-            self._receive([(self._remote(f.name), os.path.join(self.local_path, f.name))])
+            self._receive([(self._remote(f.name), os.path.join(self.local_path, local_name(f.name)))])
 
     def _show_remote(self, path, files):
         if path == self.remote_path:
@@ -615,7 +615,7 @@ class MainWindow(QMainWindow):
         return self._start_transfers(True, pairs, [n for n in names if n in self.files])
 
     def download(self):
-        self._receive([(self._remote(f.name), os.path.join(self.local_path, f.name)) for f in self._selected()])
+        self._receive([(self._remote(f.name), os.path.join(self.local_path, local_name(f.name))) for f in self._selected()])
 
     def download_pouch(self):
         if self._receive([job[:2] for job in self.receive_pouch.pouch.targets(self.local_path)]):

@@ -7,6 +7,8 @@ from PySide6.QtCore import QMimeDatabase, QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication
 
+from core.remote_client import local_name
+
 
 def stamp(path):
     try:
@@ -42,7 +44,7 @@ class Editor(QObject):
         self.timer.start()
 
     def new_path(self, remote):
-        return os.path.join(tempfile.mkdtemp(dir=self._folder.name), posixpath.basename(remote))
+        return os.path.join(tempfile.mkdtemp(dir=self._folder.name), local_name(posixpath.basename(remote)))
 
     def open(self, remote, local):
         now = stamp(local)

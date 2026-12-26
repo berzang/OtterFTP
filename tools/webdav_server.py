@@ -1,4 +1,5 @@
 import os
+import posixpath
 import re
 import shutil
 import sys
@@ -32,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _real(self, url):
-        path = os.path.normpath("/" + unquote(urlsplit(url).path))
+        path = posixpath.normpath("/" + unquote(urlsplit(url).path))
         return self.root / path.lstrip("/")
 
     def _reply(self, status, body=b"", headers=None):

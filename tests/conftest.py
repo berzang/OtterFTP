@@ -19,6 +19,8 @@ from core.webdav_client import PlainWebDAVClient
 from tools import certificate, dropbox_server, ftp_server, sftp_server, webdav_server
 from ui import main_window, settings as ui_settings
 
+POSIX = os.name == "posix"
+
 
 class MemoryKeyring(KeyringBackend):
     priority = 1

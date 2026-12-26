@@ -12,7 +12,7 @@ from core.pouch import Pouch
 from core.remote_client import RemoteError
 from core.transfer import DONE, FAILED, STOPPED, Transfer
 from storage.bookmarks import Bookmark, BookmarkStore
-from tests.conftest import agree
+from tests.conftest import POSIX, agree
 from ui import dialogs, questions, theme, transfer_manager
 from ui.file_views import REMOTE_MIME, human_size
 from ui.main_window import MainWindow, is_filled
@@ -166,11 +166,12 @@ def test_removed_or_closed_transfers_leave_no_parts(window, root, tmp_path):
     w = window
     (tmp_path / "b").write_bytes(b"x" * 20_000_000)
     first, second = (Transfer(True, str(tmp_path / "b"), f"/{n}", w.connect_again) for n in "12")
+    w.transfers.updated.connect(lambda t: 5 < t.percent < 95 and t.cancelled.set(),
+                                Qt.ConnectionType.DirectConnection)
     for t in (first, second):
         w.transfers.start(t)
-        wait(lambda: 5 < t.percent < 95)
-        w.transfers.stop(t)
         wait(lambda: settled(w))
+        assert t.state == STOPPED
     assert len(list(root.glob("*otterpart"))) == (0 if w.client.uploads_whole else 2)
     assert not (root / "1").exists()
     w.transfers.remove(first)
@@ -186,8 +187,9 @@ def test_permissions(window, root):
         return
     w.change_permissions([w.files["a.txt"]], 0o600)
     wait(lambda: settled(w))
-    assert (root / "a.txt").stat().st_mode & 0o777 == 0o600
-    assert w.files["a.txt"].permissions == "-rw-------"
+    if POSIX:
+        assert (root / "a.txt").stat().st_mode & 0o777 == 0o600
+        assert w.files["a.txt"].permissions == "-rw-------"
 
 
 def test_permissions_dialog():
@@ -308,18 +310,18 @@ def test_pouch_buttons(window, tmp_path):
     flags = QItemSelectionModel.SelectionFlag
     w.local_view.selectionModel().select(w.local_model.index(path), flags.Select | flags.Rows)
     w.local_pouch_action.trigger()
-    assert list(w.send_pouch.pouch.items) == [path]
+    assert list(map(os.path.normpath, w.send_pouch.pouch.items)) == [path]
     select(w, "a.txt")
     w.remote_pouch_action.trigger()
     assert list(w.receive_pouch.pouch.items) == ["/a.txt"]
 
     w.disconnect_server()
-    assert not w.receive_pouch.pouch.items and list(w.send_pouch.pouch.items) == [path]
+    assert not w.receive_pouch.pouch.items and list(map(os.path.normpath, w.send_pouch.pouch.items)) == [path]
     assert not w.send_pouch.transfer_button.isEnabled()
 
 
 def test_pouch_names():
-    pouch = Pouch(posixpath, os.path)
+    pouch = Pouch(posixpath, posixpath)
     pouch.add({"/1/a.b": False, "/2/a.b": False, "/3/a (2).b": False, "/4/d.x": True, "/5/d.x": True})
     assert [p for _, p, _ in pouch.targets("/k")] == [
         "/k/a.b", "/k/a (2).b", "/k/a (2) (2).b", "/k/d.x", "/k/d.x (2)"]
@@ -338,7 +340,7 @@ def test_edit_saves_back(window, root, monkeypatch):
 
     with open(local, "w") as f:
         f.write("yeni metin")
-    wait(lambda: (root / "a.txt").read_text() == "yeni metin" and settled(w))
+    wait(lambda: settled(w) and (root / "a.txt").read_text() == "yeni metin")
     assert w.editor.unsaved() == [] and "kaydedildi" in w.statusBar().currentMessage()
 
     def broken(*args):
@@ -469,6 +471,7 @@ def test_real_dialogs(danger, default):
     assert seen[0] == ({"Sil", "Vazgeç"}, default) and seen[2][0] == {"Tamam"}
 
 
+@pytest.mark.skipif(not POSIX, reason="Windows'ta C: adında klasör açılamaz")
 @pytest.mark.parametrize("typed", ["C:\\Users\\Public", "C:/Users/Public", "/C:/Users/Public"])
 def test_windows_paths(window, root, typed):
     w = window
