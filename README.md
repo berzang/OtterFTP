@@ -23,8 +23,7 @@ Hazır paketler [Releases](https://github.com/berzang/OtterFTP/releases) sayfas�
 | Sistem | Dosya | Açılışı |
 |---|---|---|
 | Windows | `OtterFTP-Windows.exe` | "Windows kişisel bilgisayarınızı korudu" çıkarsa *Ek bilgi* → *Yine de çalıştır* |
-| Mac (M1 ve üstü) | `OtterFTP-Mac-AppleSilicon.zip` | Zip'i aç, programı çalıştır. Engellenirse *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç* |
-| Mac (Intel) | `OtterFTP-Mac-Intel.zip` | Aynısı |
+| Mac (M1 ve üstü) | `OtterFTP-Mac.zip` | Zip'i aç, programı çalıştır. Engellenirse *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç* |
 | Linux | `OtterFTP-Linux.tar.gz` | `tar -xzf OtterFTP-Linux.tar.gz && ./OtterFTP` |
 
 Mac'te macOS 14 veya üstü gerekir. Uyarılar, paketler ücretli bir geliştirici sertifikasıyla imzalanmadığı için çıkar.

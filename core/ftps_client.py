@@ -1,9 +1,19 @@
 import ftplib
 import ssl
+from contextlib import suppress
 
 from core import trust
 from core.ftp_client import FTPClient
 from core.remote_client import TIMEOUT
+
+
+class TLSSocket(ssl.SSLSocket):
+    def __exit__(self, kind, *rest):
+        if kind:
+            with suppress(OSError, ValueError):
+                self.settimeout(1)
+                self.unwrap()
+        super().__exit__(kind, *rest)
 
 
 class TLSConnection(ftplib.FTP_TLS):
@@ -43,6 +53,7 @@ class FTPSClient(FTPClient):
 
     @staticmethod
     def _handshake(context, host, port):
+        context.sslsocket_class = TLSSocket
         ftp = TLSConnection(context=context, timeout=TIMEOUT)
         try:
             ftp.connect(host, port)

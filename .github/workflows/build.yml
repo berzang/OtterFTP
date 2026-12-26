@@ -1,4 +1,4 @@
-name: build
+name: OtterFTP
 
 on:
   push:
@@ -20,6 +20,8 @@ defaults:
 
 jobs:
   test:
+    if: github.ref_type != 'tag'
+    name: Test ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,15 +40,14 @@ jobs:
 
   build:
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    name: Paket ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - {os: ubuntu-22.04, name: OtterFTP-Linux.tar.gz, mode: --onefile, program: dist/OtterFTP}
           - {os: windows-2022, name: OtterFTP-Windows.exe, mode: --onefile, program: dist/OtterFTP.exe}
-          - {os: macos-15, name: OtterFTP-Mac-AppleSilicon.zip, mode: --onedir,
-             program: dist/OtterFTP.app/Contents/MacOS/OtterFTP}
-          - {os: macos-15-intel, name: OtterFTP-Mac-Intel.zip, mode: --onedir,
+          - {os: macos-15, name: OtterFTP-Mac.zip, mode: --onedir,
              program: dist/OtterFTP.app/Contents/MacOS/OtterFTP}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -77,6 +78,7 @@ jobs:
           path: ${{ matrix.name }}
 
   release:
+    name: Yayınla
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     needs: build
     runs-on: ubuntu-latest

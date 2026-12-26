@@ -212,10 +212,11 @@ def test_webdav_address_with_path(root, tmp_path):
     with PlainWebDAVClient() as c:
         c.connect(f"http://127.0.0.1:{port}/server/", 80, "demo", "demo")
         assert [f.name for f in c.list_dir(c.home())] == ["Belgeler", "a.txt"]
-        c.rename("/a.txt", "/%20 #ş?.txt")
-        assert (root / "%20 #ş?.txt").exists()
+        name = "%20 #ş?.txt" if POSIX else "%20 #ş.txt"
+        c.rename("/a.txt", f"/{name}")
+        assert (root / name).exists()
         with pytest.raises(RemoteError, match="zaten var"):
-            c.rename("/%20 #ş?.txt", "/Belgeler")
+            c.rename(f"/{name}", "/Belgeler")
         with pytest.raises(RemoteError, match="WebDAV bulunamadı"):
             c.connect(f"127.0.0.1:{port}/yok", 80, "demo", "demo")
 
