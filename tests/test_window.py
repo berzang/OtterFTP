@@ -3,7 +3,7 @@ import posixpath
 import time
 
 import pytest
-from PySide6.QtCore import QTimer, QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QLibraryInfo, QTimer, QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QKeySequence
 from PySide6.QtWidgets import QApplication, QPushButton, QRadioButton
 
@@ -11,6 +11,7 @@ from core.ftp_client import FTPClient
 from core.pouch import Pouch
 from core.remote_client import RemoteError
 from core.transfer import DONE, FAILED, STOPPED, Transfer
+from main import Translator
 from storage.bookmarks import Bookmark, BookmarkStore
 from tests.conftest import POSIX, agree
 from ui import dialogs, questions, theme, transfer_manager
@@ -664,6 +665,22 @@ def test_shortcut_list_and_about(window):
     window.about_action.trigger()
     assert connect_keys in window.errors[0] and "PySide6" in window.errors[1]
     window.errors.clear()
+
+
+def test_key_names_are_not_translated():
+    translator = Translator()
+    assert translator.load("qtbase_tr", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
+    assert not translator.translate("QShortcut", "Esc")
+    assert translator.translate("QPlatformTheme", "Cancel") == "İptal"
+
+
+@pytest.mark.parametrize("fingerprint", ["SHA256:" + "A" * 43, "SHA256:" + "f" * 64])
+def test_whole_fingerprint_is_visible(monkeypatch, fingerprint):
+    shown = []
+    monkeypatch.setattr(dialogs, "ask_always", lambda parent, text, detail, *a, **k: (shown.append(detail), ("once", False))[1])
+    assert questions.ask_host(None, "sunucu", fingerprint, "anahtarı", False) == "once"
+    lines = shown[0].split("Parmak izi:\n")[1].split("\n")
+    assert "".join(lines) == fingerprint and max(map(len, lines)) <= 32
 
 
 def test_one_notification_when_queue_ends(window, tmp_path, monkeypatch):

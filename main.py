@@ -12,6 +12,13 @@ from ui.icons import picture
 from ui.main_window import MainWindow
 
 
+class Translator(QTranslator):
+    """Qt'nin Türkçe çevirisi. Tuş adlarını çevirmez, çünkü klavyede de Ctrl, Esc ve Del yazar."""
+
+    def translate(self, context, *rest):
+        return None if context == "QShortcut" else super().translate(context, *rest)
+
+
 def restore_library_path():
     original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
     os.environ.pop("LD_LIBRARY_PATH", None)
@@ -25,7 +32,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     QLocale.setDefault(QLocale("tr_TR"))
-    translator = QTranslator()
+    translator = Translator()
     if translator.load("qtbase_tr", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(translator)
     app.setWindowIcon(QIcon(picture("otter", 256)))

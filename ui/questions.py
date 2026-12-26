@@ -1,4 +1,6 @@
 """Bağlanırken arka plandan gelen soruları (giriş, parmak izi, şifresiz bağlantı) pencereyle sorar."""
+import textwrap
+
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
@@ -13,7 +15,9 @@ def ask_login(parent, host, message, login, keys):
 
 def ask_host(parent, host, fingerprint, what, changed):
     text = f"Bu sunucunun {what} değişmiş" if changed else "Bu sunucu tanınmıyor"
-    detail = f"{host}\n\nParmak izi:\n{fingerprint}"
+    # Boşluksuz uzun yazı pencereye sığmayınca sonu kesilir, bu yüzden satırlara bölünür.
+    lines = "\n".join(textwrap.wrap(fingerprint, 32))
+    detail = f"{host}\n\nParmak izi:\n{lines}"
     if changed:
         detail += ("\n\nSunucu yeniden kurulduysa bu normaldir. Beklemiyorsan reddet: "
                    "araya giren biri sunucunun yerine geçmiş olabilir.")
