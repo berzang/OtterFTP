@@ -1,10 +1,14 @@
 """Bütün protokollerin ortak temeli: RemoteClient soyut sınıfı, hata türleri ve ortak yardımcılar."""
 import os
+import posixpath
 import re
 import socket
+import sys
+import unicodedata
+import uuid
 from abc import ABC, abstractmethod
 from concurrent.futures import Future
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from threading import Thread
@@ -13,6 +17,7 @@ from core.login import Login
 
 TIMEOUT = 30
 WINDOWS = os.name == "nt"
+CASE_BLIND = WINDOWS or sys.platform == "darwin"
 WINDOWS_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]|[. ]$')
 WINDOWS_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 
@@ -125,12 +130,36 @@ def clean_listing(files):
     return sorted(safe, key=lambda f: (not f.is_dir, f.name.lower()))
 
 
-def local_name(name, windows=WINDOWS):
+def local_name(name):
     """Windows'ta yasak olan karakterleri ve adları değiştirir."""
-    if not windows:
+    if not WINDOWS:
         return name
     name = WINDOWS_FORBIDDEN.sub("_", name)
     return f"_{name}" if WINDOWS_RESERVED.match(name) else name
+
+
+def same_name(name):
+    """Windows ve Mac'te 'Rapor' ile 'rapor' aynı dosyadır, karşılaştırmadan önce ikisini aynı yazıya çevirir."""
+    return unicodedata.normalize("NFC", name).casefold() if CASE_BLIND else name
+
+
+def numbered(name, used, is_dir=False, key=same_name):
+    """Ad kullanılmışsa sonuna (2), (3) ekler ve adı kullanılmış sayar."""
+    stem, ext = (name, "") if is_dir else os.path.splitext(name)
+    number = 2
+    while key(name) in used:
+        name = f"{stem} ({number}){ext}"
+        number += 1
+    used.add(key(name))
+    return name
+
+
+def local_names(names):
+    """Bir klasördeki adların bilgisayardaki karşılıkları. İki dosya aynı ada düşerse numara alır.
+    Adı değişmeyenler önce gelir ki kendi adlarını korusunlar."""
+    used = set()
+    return {name: numbered(local_name(name), used)
+            for name in sorted(names, key=lambda n: (local_name(n) != n, n))}
 
 
 @contextmanager
@@ -227,13 +256,29 @@ class RemoteClient(ABC):
     def rename(self, old, new): ...
 
     @abstractmethod
-    def replace(self, old, new): ...
-
-    @abstractmethod
     def chmod(self, path, mode): ...
 
     def upload_new(self, local, remote, progress=None):
         self.upload(local, remote, progress)
+
+    def replace(self, old, new):
+        """Var olan dosyanın yerine koyar. Eskisini silmeden önce kenara alır, olmazsa geri koyar."""
+        backup = f"{new}.{uuid.uuid4().hex[:8]}.eski"
+        try:
+            self.rename(new, backup)
+        except RemoteError:
+            return self.rename(old, new)
+        try:
+            self.rename(old, new)
+        except RemoteError as e:
+            try:
+                self.rename(backup, new)
+            except RemoteError:
+                raise RemoteError(f"{e}\nEski dosya silinmedi, sunucudaki adı: "
+                                  f"{posixpath.basename(backup)}") from e
+            raise
+        with suppress(RemoteError):
+            self.delete_file(backup)
 
     def set_modified(self, path, timestamp):
         pass

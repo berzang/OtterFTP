@@ -3,7 +3,7 @@ import http.client
 import json
 import os
 import time
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
@@ -246,12 +246,6 @@ class DropboxClient(RemoteClient):
         if old.lower() == new.lower():
             raise RemoteError("Dropbox yalnızca büyük/küçük harfi değiştirmeye izin vermiyor.")
         self._call("files/move_v2", {"from_path": old, "to_path": new})
-
-    def replace(self, old, new):
-        self._call("files/get_metadata", {"path": old})
-        with suppress(RemoteError):
-            self.delete_file(new)
-        self.rename(old, new)
 
     def chmod(self, path, mode):
         raise RemoteError("Dropbox'ta dosya izni yok.")

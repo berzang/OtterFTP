@@ -3,7 +3,7 @@ from functools import partial
 
 import pytest
 
-from core import transfer
+from core import remote_client, transfer
 from core.remote_client import Cancelled, RemoteError
 from core.transfer import Transfer, clean_up
 from tests.conftest import POSIX, agree
@@ -242,3 +242,21 @@ def test_system_files_are_left_out(client, root, tmp_path):
     t = Transfer(False, "/proje", str(tmp_path / "geri"))
     transfer.run(client, t, lambda t: None)
     assert sorted(p.name for p in (tmp_path / "geri").iterdir()) == [".env", "a.py"]
+
+
+def test_clashing_names_all_arrive(client, root, tmp_path, monkeypatch):
+    if not POSIX:
+        pytest.skip("bu adlar Windows'ta oluşturulamaz")
+    monkeypatch.setattr(remote_client, "WINDOWS", True)
+    monkeypatch.setattr(remote_client, "CASE_BLIND", True)
+    for name in ("a:b.txt", "a?b.txt", "a_b.txt"):
+        (root / "Belgeler" / name).write_text(name)
+    for name in ("k:", "k?"):
+        (root / "Belgeler" / name).mkdir()
+        (root / "Belgeler" / name / "ic.txt").write_text(name)
+    target = tmp_path / "geri"
+    for _ in range(2):
+        go(client, Transfer(False, "/Belgeler", str(target)))
+        found = {p.relative_to(target).as_posix(): p.read_text() for p in target.rglob("*.txt")}
+        assert found == {"a_b.txt": "a_b.txt", "a_b (2).txt": "a:b.txt", "a_b (3).txt": "a?b.txt",
+                         "k_/ic.txt": "k:", "k_ (2)/ic.txt": "k?"}

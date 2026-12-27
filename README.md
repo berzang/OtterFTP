@@ -95,6 +95,12 @@ Adres `127.0.0.1`, kullanıcı adı ve şifre `demo`:
 
 Dosyalar proje içindeki `sandbox/files` klasöründe durur.
 
+Örnek dosyaları, deneme sunucularını ve programı tek komutla açmak için:
+
+```bash
+.venv/bin/python -m tools.demo
+```
+
 ## Dropbox
 
 Protokol olarak Dropbox'ı seçip **Bağlan**'a bas, tarayıcıda izin ver. OtterFTP yalnızca Dropbox'ındaki

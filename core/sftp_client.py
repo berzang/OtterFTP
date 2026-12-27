@@ -22,6 +22,25 @@ def read_windows(source, start, size):
         yield from source.readv([(at, min(BLOCK, end - at)) for at in range(window, end, BLOCK)])
 
 
+def userauth(first=b""):
+    message = paramiko.Message()
+    message.add_bytes(first)
+    message.add_string("ssh-userauth")
+    return message
+
+
+class Transport(paramiko.Transport):
+    # paramiko her giriş denemesinde "ssh-userauth" ister, katı sunucular ikincisinde bağlantıyı keser.
+    _userauth_asked = False
+
+    def _send_message(self, data):
+        if data.asbytes() == userauth(paramiko.common.cMSG_SERVICE_REQUEST).asbytes():
+            if self._userauth_asked:
+                return self.auth_handler._parse_service_accept(paramiko.Message(userauth().asbytes()))
+            self._userauth_asked = True
+        super()._send_message(data)
+
+
 @contextmanager
 def translate_errors():
     """paramiko hatalarını programın kendi hatalarına çevirir."""
@@ -52,7 +71,7 @@ class SFTPClient(RemoteClient):
         if port == 22:
             port = int(config.get("port", port))
         with translate_errors():
-            self._transport = paramiko.Transport(dial(host, port))
+            self._transport = Transport(dial(host, port))
             self._transport.banner_timeout = self._transport.auth_timeout = TIMEOUT
             self._check_host(self._transport, host if port == 22 else f"[{host}]:{port}")
             self._authenticate(self._transport, config)
@@ -273,14 +292,12 @@ class SFTPClient(RemoteClient):
             self._session.rename(old, new)
 
     def replace(self, old, new):
-        """Var olan dosyanın üzerine taşır. Sunucu bunu desteklemiyorsa önce eskisini siler."""
+        """Var olan dosyanın üzerine taşır. Sunucu bunu desteklemiyorsa ortak yolu kullanır."""
         with translate_errors():
             try:
                 self._session.posix_rename(old, new)
             except OSError:
-                with suppress(FileNotFoundError):
-                    self._session.remove(new)
-                self._session.rename(old, new)
+                super().replace(old, new)
 
     def chmod(self, path, mode):
         with translate_errors():

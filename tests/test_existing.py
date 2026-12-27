@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from core import transfer
+from core import remote_client, transfer
 from core.remote_client import RemoteError
 from core.sftp_client import SFTPClient
 from core.transfer import COMPARE, OVERWRITE, RENAME, RENAME_OLD, SKIP, Transfer, save
@@ -64,6 +64,16 @@ def test_rename_leaves_existing_alone(client, sides):
     assert (target / "r.tar.txt").read_text() == "eski!" and (target / "r.tar-2.txt").read_text() == "yeni"
     assert texts(target / "p") == {"ortak.txt": "eski!"}
     assert texts(target / "p-1") == {"ortak.txt": "yeni", "eksik.txt": "e"}
+
+
+def test_rename_sees_other_letter_case(client, root, tmp_path, monkeypatch):
+    monkeypatch.setattr(remote_client, "CASE_BLIND", True)
+    (tmp_path / "A.txt").write_text("eski")
+    (tmp_path / "A-1.txt").write_text("eski")
+    t = Transfer(False, "/a.txt", str(tmp_path / "a.txt"), action=RENAME)
+    transfer.run(client, t, lambda t: None)
+    assert t.target == str(tmp_path / "a-2.txt")
+    assert (tmp_path / "A.txt").read_text() == (tmp_path / "A-1.txt").read_text() == "eski"
 
 
 def test_rename_existing(client, sides):

@@ -206,8 +206,7 @@ class FTPClient(RemoteClient):
             try:
                 self._session.rename(old, new)
             except ftplib.error_perm:
-                self._session.delete(new)
-                self._session.rename(old, new)
+                super().replace(old, new)
 
     def chmod(self, path, mode):
         with translate_errors():

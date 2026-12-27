@@ -181,6 +181,19 @@ def test_ssh_config_and_default_key(key_port, key, ssh):
         assert c.list_dir("/")
 
 
+def test_strict_server_is_asked_for_login_once(sftp_port, monkeypatch):
+    real, asked = paramiko.auth_handler.AuthHandler._parse_service_request, []
+
+    def strict(self, message):
+        asked.append(self.transport)
+        assert asked.count(self.transport) == 1
+        return real(self, message)
+    monkeypatch.setattr(paramiko.auth_handler.AuthHandler, "_parse_service_request", strict)
+    with SFTPClient(agree) as c:
+        c.connect(HOST, sftp_port, "demo", "demo")
+        assert c.home() == "/" and len(asked) == 1
+
+
 def test_code_after_password(root):
     class TwoSteps(_Auth):
         step = "password"

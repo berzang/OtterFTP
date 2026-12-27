@@ -7,6 +7,7 @@ from PySide6.QtCore import QLibraryInfo, QTimer, QItemSelectionModel, QMimeData,
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QKeySequence
 from PySide6.QtWidgets import QApplication, QPushButton, QRadioButton
 
+from core import remote_client
 from core.ftp_client import FTPClient
 from core.pouch import Pouch
 from core.remote_client import RemoteError
@@ -326,6 +327,28 @@ def test_pouch_names():
     pouch.add({"/1/a.b": False, "/2/a.b": False, "/3/a (2).b": False, "/4/d.x": True, "/5/d.x": True})
     assert [p for _, p, _ in pouch.targets("/k")] == [
         "/k/a.b", "/k/a (2).b", "/k/a (2) (2).b", "/k/d.x", "/k/d.x (2)"]
+
+
+def test_pouch_names_differ_on_this_computer(monkeypatch):
+    monkeypatch.setattr(remote_client, "CASE_BLIND", True)
+    pouch = Pouch(posixpath, os.path)
+    pouch.add({"/1/a.b": False, "/2/A.b": False})
+    assert [os.path.basename(p) for _, p, _ in pouch.targets("k")] == ["a.b", "A (2).b"]
+
+
+def test_selected_files_with_clashing_names(window, root, tmp_path, monkeypatch):
+    if not POSIX:
+        pytest.skip("bu adlar Windows'ta oluşturulamaz")
+    monkeypatch.setattr(remote_client, "WINDOWS", True)
+    for name in ("x:y.txt", "x?y.txt"):
+        (root / name).write_text(name)
+    window.refresh()
+    wait(lambda: settled(window))
+    window.remote_view.selectAll()
+    window.download()
+    wait(lambda: settled(window))
+    local = tmp_path / "local"
+    assert (local / "x_y.txt").read_text() == "x:y.txt" and (local / "x_y (2).txt").read_text() == "x?y.txt"
 
 
 def test_edit_saves_back(window, root, monkeypatch):

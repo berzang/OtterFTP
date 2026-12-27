@@ -9,7 +9,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from core.remote_client import Cancelled, RemoteError, local_name
+from core.remote_client import Cancelled, RemoteError, local_names, same_name
 
 WAITING, RUNNING, DONE, STOPPED, FAILED = "Bekliyor", "Aktarılıyor", "Tamamlandı", "Durduruldu", "Hata"
 PART = ".otterpart"
@@ -120,14 +120,16 @@ def plan_download(client, t, remote, local, info):
 
 
 def plan_download_inside(client, t, remote, local):
-    for f in client.list_dir(remote):
+    files = client.list_dir(remote)
+    names = local_names(f.name for f in files)
+    for f in files:
         if IGNORED_DOWNLOADS.fullmatch(f.name):
             t.ignored.add(posixpath.join(remote, f.name))
         elif not f.downloadable:
             t.online_only.add(posixpath.join(remote, f.name))
         elif not (f.is_dir and f.is_link) and not f.name.endswith(PART):
             yield from plan_download(client, t, posixpath.join(remote, f.name),
-                                     os.path.join(local, local_name(f.name)), f)
+                                     os.path.join(local, names[f.name]), f)
 
 
 def upload_step(client, t, step, progress):
@@ -223,38 +225,39 @@ def split_name(name, is_dir):
     return (name, "") if is_dir else os.path.splitext(name)
 
 
-def free_name(name, taken, is_dir):
+def free_name(name, taken, is_dir, key=str):
     stem, ext = split_name(name, is_dir)
     number = 1
-    while f"{stem}-{number}{ext}" in taken:
+    while key(f"{stem}-{number}{ext}") in taken:
         number += 1
     return f"{stem}-{number}{ext}"
 
 
-def dated_name(name, taken, is_dir):
+def dated_name(name, taken, is_dir, key=str):
     stem, ext = split_name(name, is_dir)
     dated = f"{stem} ({datetime.now():%d.%m.%Y %H.%M.%S}){ext}"
-    return free_name(dated, taken, is_dir) if dated in taken else dated
+    return free_name(dated, taken, is_dir, key) if key(dated) in taken else dated
 
 
 def settle_name(client, t):
     """'Yeni adla aktar' ve 'Eskisinin adını değiştir' seçeneklerini uygular."""
     if t.action not in (RENAME, RENAME_OLD):
         return
-    path = posixpath if t.upload else os.path
+    path, key = (posixpath, str) if t.upload else (os.path, same_name)
     folder, name = path.split(t.target)
     if t.upload:
         files = listing(client, folder)
         is_dir = name in files and files[name].is_dir
     else:
         files, is_dir = os.listdir(folder), os.path.isdir(t.target)
-    if name in files:
+    taken = set(map(key, files))
+    if key(name) in taken:
         if t.action == RENAME:
             is_dir = os.path.isdir(t.source) if t.upload else is_dir
-            t.target = path.join(folder, free_name(name, files, is_dir))
+            t.target = path.join(folder, free_name(name, taken, is_dir, key))
         else:
             (client.rename if t.upload else os.rename)(
-                t.target, path.join(folder, dated_name(name, files, is_dir)))
+                t.target, path.join(folder, dated_name(name, taken, is_dir, key)))
     t.action = OVERWRITE
 
 

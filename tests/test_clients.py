@@ -1,3 +1,4 @@
+import ftplib
 import socket
 import threading
 import time
@@ -137,11 +138,29 @@ def test_chmod(client, root):
         assert client.list_dir("/")[1].mode == mode
 
 
-def test_names_are_made_safe_for_windows():
+def test_names_are_made_safe_for_windows(monkeypatch):
     names = ("a.txt", "a:b?.txt", "..\\..\\x", "C:", "son.", "nul.txt", "CONsole", "şarkı *.mp3")
-    assert [remote_client.local_name(n, True) for n in names] == [
+    monkeypatch.setattr(remote_client, "WINDOWS", True)
+    assert [remote_client.local_name(n) for n in names] == [
         "a.txt", "a_b_.txt", ".._.._x", "C_", "son_", "_nul.txt", "CONsole", "şarkı _.mp3"]
-    assert remote_client.local_name("a:b", False) == "a:b"
+    monkeypatch.setattr(remote_client, "WINDOWS", False)
+    assert remote_client.local_name("a:b") == "a:b"
+
+
+def test_different_names_never_become_the_same(monkeypatch):
+    names = ["a?b.txt", "a:b.txt", "a_b.txt", "a_b (2).txt", "Rapor", "rapor", "ş", "s\u0327"]
+    monkeypatch.setattr(remote_client, "WINDOWS", True)
+    monkeypatch.setattr(remote_client, "CASE_BLIND", True)
+    found = remote_client.local_names(names)
+    assert found == remote_client.local_names(reversed(names))
+    assert found["a_b.txt"] == "a_b.txt" and found["a_b (2).txt"] == "a_b (2).txt"
+    assert found["a:b.txt"] == "a_b (3).txt" and found["a?b.txt"] == "a_b (4).txt"
+    assert (found["Rapor"], found["rapor"]) == ("Rapor", "rapor (2)")
+    assert len({remote_client.same_name(n) for n in found.values()}) == len(names)
+
+    monkeypatch.setattr(remote_client, "WINDOWS", False)
+    monkeypatch.setattr(remote_client, "CASE_BLIND", False)
+    assert remote_client.local_names(names) == {n: n for n in names}
 
 
 def test_ftp_reconnects_when_stop_is_not_answered(root, tmp_path, monkeypatch):
@@ -174,6 +193,56 @@ def test_replace_overwrites(client, root):
     (root / "eski").write_text("eski")
     client.replace("/yeni", "/eski")
     assert (root / "eski").read_text() == "merhaba" and not (root / "yeni").exists()
+
+
+@pytest.fixture
+def strict(client, root, monkeypatch):
+    """Var olan dosyanın üzerine taşımayan sunucu. blocked içindeki adları hiç taşımaz."""
+    if isinstance(client, WebDAVClient):
+        pytest.skip("WebDAV üzerine taşımayı kendi yapar")
+    session, error = client, RemoteError("Failure")
+    if isinstance(client, SFTPClient):
+        session, error = client._sftp, OSError("Failure")
+    elif isinstance(client, FTPClient):
+        session, error = client._ftp, ftplib.error_perm("550 Failure")
+    move, blocked = session.rename, []
+
+    def rename(old, new):
+        if (root / new[1:]).exists() or any(old.endswith(name) for name in blocked):
+            raise error
+        return move(old, new)
+
+    monkeypatch.setattr(session, "rename", rename)
+    if isinstance(client, SFTPClient):
+        monkeypatch.setattr(session, "posix_rename", rename)
+    (root / "yeni").write_text("yeni")
+    (root / "eski").write_text("eski")
+    return client, blocked
+
+
+def test_replace_on_strict_server(strict, root):
+    client, _ = strict
+    client.replace("/yeni", "/eski")
+    assert (root / "eski").read_text() == "yeni"
+    assert {p.name for p in root.iterdir()} == {"Belgeler", "a.txt", "eski"}
+
+
+def test_failed_replace_puts_old_file_back(strict, root):
+    client, blocked = strict
+    blocked.append("yeni")
+    with pytest.raises(RemoteError):
+        client.replace("/yeni", "/eski")
+    assert (root / "eski").read_text() == "eski" and (root / "yeni").read_text() == "yeni"
+    assert {p.name for p in root.iterdir()} == {"Belgeler", "a.txt", "eski", "yeni"}
+
+
+def test_failed_replace_tells_where_old_file_is(strict, root):
+    client, blocked = strict
+    blocked += ["yeni", ".eski"]
+    with pytest.raises(RemoteError) as e:
+        client.replace("/yeni", "/eski")
+    kept = next(root.glob("*.eski"))
+    assert kept.read_text() == "eski" and kept.name in str(e.value)
 
 
 def test_ftps_certificate_trust(root, cert, tmp_path):
