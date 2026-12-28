@@ -4,6 +4,7 @@ import time
 import pytest
 
 from core import transfer
+from core.remote_client import RemoteError
 from core.sync import CHANGED, CONFLICT, NEW, compare, selection
 from core.transfer import Transfer
 from tests.conftest import agree
@@ -74,3 +75,16 @@ def test_unselected_folder_is_not_created(client, root, tmp_path):
     sync(client, True, str(local), "/", skip=("f", "g"))
     assert (root / "a" / "b" / "bos").is_dir()
     assert not (root / "c").exists() and not (root / "a" / "f").exists()
+
+
+def test_unreadable_folder_is_not_hidden(client, root, tmp_path, monkeypatch):
+    (root / "Belgeler" / "kapali").mkdir()
+    real = client.list_dir
+
+    def list_dir(path):
+        if path.endswith("kapali"):
+            raise RemoteError("Bu işlem için iznin yok.")
+        return real(path)
+    monkeypatch.setattr(client, "list_dir", list_dir)
+    with pytest.raises(RemoteError, match="/Belgeler/kapali: Bu işlem"):
+        compare(client, Transfer(False, "/Belgeler", str(tmp_path / "x"), only=set()))

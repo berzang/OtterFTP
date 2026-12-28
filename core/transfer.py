@@ -5,11 +5,11 @@ import re
 import threading
 import time
 import uuid
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from core.remote_client import Cancelled, RemoteError, local_names, same_name
+from core.remote_client import AuthError, Cancelled, RemoteError, explain, local_names, same_name
 
 WAITING, RUNNING, DONE, STOPPED, FAILED = "Bekliyor", "Aktarılıyor", "Tamamlandı", "Durduruldu", "Hata"
 PART = ".otterpart"
@@ -38,6 +38,7 @@ class Transfer:
     only: set | None = None
     ignored: set = field(default_factory=set)
     online_only: set = field(default_factory=set)
+    failed: dict = field(default_factory=dict)
     action: str = OVERWRITE
     discard: object = None
     cancelled: threading.Event = field(default_factory=threading.Event)
@@ -74,6 +75,26 @@ class Step:
     mode: int | None = None
 
 
+@contextmanager
+def skip_refused(client, t, path):
+    """Klasördeki bir öğe aktarılamazsa (izin yok gibi) onu not eder ve kalanlarla devam edilir.
+    Bağlantı koptuysa, yer kalmadıysa ya da aktarılan tek öğe buysa hata olduğu gibi yükselir."""
+    try:
+        yield
+    except (Cancelled, AuthError):
+        raise
+    except (RemoteError, OSError) as e:
+        message = str(e) if isinstance(e, RemoteError) else explain(e)
+        if path == t.source or message.endswith("yer kalmadı."):
+            raise
+        client.home()
+        t.failed[path] = message
+        if path in t.partial:
+            part, _ = t.partial.pop(path)
+            with suppress(RemoteError, OSError):
+                (client.delete_file if t.upload else os.remove)(part)
+
+
 def listing(client, folder):
     return {f.name: f for f in client.list_dir(folder)}
 
@@ -102,7 +123,8 @@ def plan_upload_inside(client, t, local, remote, children):
                 continue
             wanted = entry.is_file() or entry.is_dir(follow_symlinks=False)
             if wanted and not entry.name.endswith(PART):
-                yield from plan_upload(client, t, entry.path, posixpath.join(remote, entry.name), children)
+                with skip_refused(client, t, entry.path):
+                    yield from plan_upload(client, t, entry.path, posixpath.join(remote, entry.name), children)
 
 
 def plan_download(client, t, remote, local, info):
@@ -128,8 +150,9 @@ def plan_download_inside(client, t, remote, local):
         elif not f.downloadable:
             t.online_only.add(posixpath.join(remote, f.name))
         elif not (f.is_dir and f.is_link) and not f.name.endswith(PART):
-            yield from plan_download(client, t, posixpath.join(remote, f.name),
-                                     os.path.join(local, names[f.name]), f)
+            path = posixpath.join(remote, f.name)
+            with skip_refused(client, t, path):
+                yield from plan_download(client, t, path, os.path.join(local, names[f.name]), f)
 
 
 def upload_step(client, t, step, progress):
@@ -291,6 +314,7 @@ def plan(client, t):
 def run(client, t, notify):
     """Aktarımı baştan sona yürütür. notify, ekrandaki yüzdeyi güncellemek için çağrılır."""
     t.detail = "Hazırlanıyor"
+    t.failed.clear()
     notify(t)
     settle_name(client, t)
     found = list(plan(client, t))
@@ -316,10 +340,15 @@ def run(client, t, notify):
             t.detail = f"{name} ({number}/{files})" if files > 1 and not step.is_dir else ""
             progress(0)
             notify(t)
-            (upload_step if t.upload else download_step)(client, t, step, progress)
-            t.partial.pop(step.source, None)
-            t.finished.add(step.source)
+            with skip_refused(client, t, step.source):
+                (upload_step if t.upload else download_step)(client, t, step, progress)
+                t.partial.pop(step.source, None)
+                t.finished.add(step.source)
         done += step.size
+    if t.failed:
+        path, message = next(iter(t.failed.items()))
+        raise RemoteError(f"{len(t.failed)} öğe aktarılamadı, kalanlar tamam. "
+                          f"{(os.path if t.upload else posixpath).basename(path)}: {message}")
     notes = []
     if skipped:
         notes.append(f"{skipped} dosya atlandı")

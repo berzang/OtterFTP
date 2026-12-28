@@ -260,3 +260,56 @@ def test_clashing_names_all_arrive(client, root, tmp_path, monkeypatch):
         found = {p.relative_to(target).as_posix(): p.read_text() for p in target.rglob("*.txt")}
         assert found == {"a_b.txt": "a_b.txt", "a_b (2).txt": "a:b.txt", "a_b (3).txt": "a?b.txt",
                          "k_/ic.txt": "k:", "k_ (2)/ic.txt": "k?"}
+
+
+def refuse(monkeypatch, client, name, *endings):
+    real = getattr(client, name)
+
+    def call(*args, **more):
+        if any(str(a).endswith(endings) for a in args[:1]):
+            raise RemoteError("Bu işlem için iznin yok.")
+        return real(*args, **more)
+    monkeypatch.setattr(client, name, call)
+
+
+@pytest.mark.parametrize("upload", [True, False], ids=["gonder", "indir"])
+def test_refused_items_do_not_stop_the_rest(client, root, tmp_path, monkeypatch, upload):
+    source, target = (tmp_path / "p", root / "p") if upload else (root / "p", tmp_path / "p")
+    for name in ("a/1.txt", "a/2.txt", "kapali/3.txt", "z.txt"):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_text(name)
+    t = Transfer(True, str(source), "/p") if upload else Transfer(False, "/p", str(target))
+    with monkeypatch.context() as m:
+        refuse(m, client, "upload" if upload else "download", "1.txt")
+        refuse(m, client, "upload_new", "1.txt")
+        refuse(m, client, "mkdir" if upload else "list_dir", "/kapali")
+        with pytest.raises(RemoteError, match="aktarılamadı, kalanlar tamam.*iznin yok"):
+            go(client, t)
+    assert (target / "a" / "2.txt").read_text() == "a/2.txt" and (target / "z.txt").read_text() == "z.txt"
+    assert not (target / "a" / "1.txt").exists() and not list(target.rglob("*.otterpart")) and not t.partial
+    go(client, t)
+    assert (target / "a" / "1.txt").read_text() == "a/1.txt"
+    assert (target / "kapali" / "3.txt").read_text() == "kapali/3.txt"
+
+
+def test_lost_connection_and_full_disk_stop_the_folder(client, root, tmp_path, monkeypatch):
+    for name in ("1.txt", "2.txt"):
+        (root / "Belgeler" / name).write_text(name)
+    tried = []
+
+    def broken(message):
+        def download(remote, *args):
+            tried.append(remote)
+            raise RemoteError(message)
+        return download
+
+    def gone():
+        raise RemoteError("Sunucu bağlantısı koptu.")
+    monkeypatch.setattr(client, "download", broken("Hedefte yer kalmadı."))
+    with pytest.raises(RemoteError, match="yer kalmadı"):
+        go(client, Transfer(False, "/Belgeler", str(tmp_path / "x")))
+    monkeypatch.setattr(client, "home", gone)
+    monkeypatch.setattr(client, "download", broken("Dosya eksik indi."))
+    with pytest.raises(RemoteError, match="koptu"):
+        go(client, Transfer(False, "/Belgeler", str(tmp_path / "y")))
+    assert len(tried) == 2

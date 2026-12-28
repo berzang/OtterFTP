@@ -7,10 +7,14 @@ from core.transfer import CHANGED, CONFLICT, NEW, difference, plan
 
 
 def compare(client, t):
+    t.failed.clear()
     try:
-        return [(step, reason) for step in plan(client, t) if (reason := difference(t, step))]
+        changes = [(step, reason) for step in plan(client, t) if (reason := difference(t, step))]
     except OSError as e:
         raise RemoteError(explain(e)) from e
+    for path, message in t.failed.items():
+        raise RemoteError(f"{path}: {message}")
+    return changes
 
 
 def selection(t, changes, files):
